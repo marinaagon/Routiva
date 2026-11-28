@@ -1,6 +1,10 @@
 // Netlify Function: ponte segura entre a app e a API da OpenAI.
 // A chave só existe aqui, no servidor, lida de process.env.OPENAI_API_KEY.
 // O browser nunca a vê — apenas chama /.netlify/functions/chat.
+//
+// Tarefas suportadas (campo "task" no corpo do pedido):
+//   route     (por omissão) — sugere a ordem/horários de um dia
+//   transport              — sugere o meio de transporte de cada troço
 
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
 const MODEL = 'gpt-5.4-mini';
@@ -24,53 +28,52 @@ exports.handler = async function (event) {
     return respond(400, { error: 'Pedido inválido: o corpo tem de ser JSON.' });
   }
 
-  const { city, date, places } = payload;
-  if (!city || !Array.isArray(places) || places.length === 0) {
-    return respond(400, { error: 'Faltam dados: indica a cidade e a lista de locais do dia.' });
+  const task = payload.task === 'transport' ? 'transport' : 'route';
+
+  const prompt = task === 'transport' ? buildTransportPrompt(payload) : buildRoutePrompt(payload);
+  if (prompt.error) {
+    return respond(400, { error: prompt.error });
   }
 
-  const messages = [
-    {
-      role: 'system',
-      content:
-        'És um assistente de planeamento de viagens. Sugeres a melhor ordem de visita para um ' +
-        'único dia, respeitando duração, horas de abertura e reservas fixas. Responde em português ' +
-        'de Portugal, apenas com a lista ordenada, uma visita por linha, no formato ' +
-        '"HH:MM – Nome do local (N min)". Sem introduções nem comentários extra.'
-    },
-    { role: 'user', content: buildPrompt({ city, date, places }) }
-  ];
-
+  let res, data;
   try {
-    const res = await fetch(OPENAI_URL, {
+    res = await fetch(OPENAI_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: 'Bearer ' + apiKey
       },
-      body: JSON.stringify({ model: MODEL, messages })
+      body: JSON.stringify({ model: MODEL, messages: prompt.messages })
     });
-
-    const data = await res.json().catch(() => ({}));
-
-    if (!res.ok) {
-      const detail = (data && data.error && data.error.message) || 'Erro ' + res.status + ' da API da OpenAI.';
-      return respond(res.status, { error: detail });
-    }
-
-    const text = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || '').trim();
-    if (!text) {
-      return respond(502, { error: 'A IA não devolveu conteúdo.' });
-    }
-
-    return respond(200, { suggestion: text });
+    data = await res.json().catch(() => ({}));
   } catch (err) {
     return respond(502, { error: 'Não foi possível contactar a IA: ' + err.message });
   }
+
+  if (!res.ok) {
+    const detail = (data && data.error && data.error.message) || 'Erro ' + res.status + ' da API da OpenAI.';
+    return respond(res.status, { error: detail });
+  }
+
+  const text = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || '').trim();
+  if (!text) {
+    return respond(502, { error: 'A IA não devolveu conteúdo.' });
+  }
+
+  // Na tarefa de transportes, devolvemos também a lista estruturada por troço.
+  if (task === 'transport') {
+    const legs = parseLegs(text);
+    return respond(200, legs ? { suggestion: text, legs } : { suggestion: text });
+  }
+
+  return respond(200, { suggestion: text });
 };
 
-// Constrói a descrição textual do dia a partir dos locais escolhidos pelo utilizador.
-function buildPrompt({ city, date, places }) {
+// Ordem e horários de um dia, a partir dos locais escolhidos pelo utilizador.
+function buildRoutePrompt({ city, date, places }) {
+  if (!city || !Array.isArray(places) || places.length === 0) {
+    return { error: 'Faltam dados: indica a cidade e a lista de locais do dia.' };
+  }
   const lines = places.map((p) => {
     const bits = [
       '- ' + p.name,
@@ -81,12 +84,72 @@ function buildPrompt({ city, date, places }) {
     ].filter(Boolean);
     return bits.join(' · ');
   });
-  return (
-    'Cidade: ' + city + '\n' +
-    'Data: ' + (date || 'a definir') + '\n' +
-    'Locais a visitar:\n' + lines.join('\n') + '\n\n' +
-    'Sugere a ordem e os horários para um só dia.'
-  );
+  return {
+    messages: [
+      {
+        role: 'system',
+        content:
+          'És um assistente de planeamento de viagens. Sugeres a melhor ordem de visita para um ' +
+          'único dia, respeitando duração, horas de abertura e reservas fixas. Responde em português ' +
+          'de Portugal, apenas com a lista ordenada, uma visita por linha, no formato ' +
+          '"HH:MM – Nome do local (N min)". Sem introduções nem comentários extra.'
+      },
+      {
+        role: 'user',
+        content:
+          'Cidade: ' + city + '\nData: ' + (date || 'a definir') + '\nLocais a visitar:\n' +
+          lines.join('\n') + '\n\nSugere a ordem e os horários para um só dia.'
+      }
+    ]
+  };
+}
+
+// Meio de transporte mais adequado para cada troço entre dois locais.
+function buildTransportPrompt({ city, date, legs }) {
+  if (!Array.isArray(legs) || legs.length === 0) {
+    return { error: 'Faltam dados: indica a lista de troços a percorrer.' };
+  }
+  const lines = legs.map((l, i) => {
+    const km = typeof l.km === 'number' ? l.km.toFixed(1) + ' km' : 'distância desconhecida';
+    const walk = l.walk != null ? ', ' + l.walk + ' min a pé' : '';
+    return i + 1 + '. ' + l.from + ' → ' + l.to + ' (' + km + walk + ')';
+  });
+  return {
+    messages: [
+      {
+        role: 'system',
+        content:
+          'És um especialista em mobilidade urbana. Para cada troço entre dois locais, escolhes o ' +
+          'meio de transporte mais prático — a pé, metro, autocarro, elétrico, ferry ou táxi/TVDE — ' +
+          'tendo em conta a distância, o tempo a pé e o relevo da cidade. Responde APENAS com JSON ' +
+          'válido no formato {"legs":[{"mode":"...","note":"..."}]}, com exatamente o mesmo número ' +
+          'de troços e na mesma ordem. A "note" é uma frase curta em português de Portugal. ' +
+          'Sem texto antes ou depois do JSON.'
+      },
+      {
+        role: 'user',
+        content:
+          'Cidade: ' + (city || 'Lisboa') + '\nData: ' + (date || 'a definir') +
+          '\nTroços:\n' + lines.join('\n') + '\n\nIndica o meio de transporte para cada troço.'
+      }
+    ]
+  };
+}
+
+// Extrai a lista de troços da resposta da IA, com ou sem blocos de código markdown.
+function parseLegs(text) {
+  const cleaned = text.replace(/```(?:json)?/gi, '').trim();
+  try {
+    const data = JSON.parse(cleaned);
+    const legs = Array.isArray(data) ? data : data.legs;
+    if (!Array.isArray(legs) || legs.length === 0) return null;
+    return legs.map((l) => ({
+      mode: String((l && l.mode) || '').trim(),
+      note: String((l && l.note) || '').trim()
+    }));
+  } catch (e) {
+    return null;
+  }
 }
 
 function respond(statusCode, body) {
