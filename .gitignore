@@ -1,0 +1,10 @@
+# Segredos locais: a chave da OpenAI nunca deve ser versionada.
+.env
+.env.*
+!.env.example
+
+# Sistema
+.DS_Store
+
+# Netlify CLI
+.netlify

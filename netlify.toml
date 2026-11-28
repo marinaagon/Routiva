@@ -1,0 +1,5 @@
+# Site estático na raiz do repositório + funções serverless em netlify/functions.
+# A chave da OpenAI define-se nas variáveis de ambiente da Netlify (nunca no repositório).
+[build]
+  publish = "."
+  functions = "netlify/functions"
