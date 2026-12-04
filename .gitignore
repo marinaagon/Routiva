@@ -8,3 +8,6 @@
 
 # Netlify CLI
 .netlify
+
+# Artefactos da IDE
+.trae-html-share-packages/

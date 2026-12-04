@@ -110,9 +110,12 @@ function buildTransportPrompt({ city, date, legs }) {
     return { error: 'Faltam dados: indica a lista de troços a percorrer.' };
   }
   const lines = legs.map((l, i) => {
-    const km = typeof l.km === 'number' ? l.km.toFixed(1) + ' km' : 'distância desconhecida';
-    const walk = l.walk != null ? ', ' + l.walk + ' min a pé' : '';
-    return i + 1 + '. ' + l.from + ' → ' + l.to + ' (' + km + walk + ')';
+    const bits = [];
+    if (typeof l.km === 'number') bits.push(l.km.toFixed(1) + ' km');
+    const walk = l.walkMin != null ? l.walkMin : l.walk;
+    if (walk != null) bits.push(walk + ' min a pé');
+    if (l.transitMin != null) bits.push(l.transitMin + ' min em transportes públicos');
+    return i + 1 + '. ' + l.from + ' → ' + l.to + ' (' + (bits.join(', ') || 'distância desconhecida') + ')';
   });
   return {
     messages: [
@@ -121,7 +124,9 @@ function buildTransportPrompt({ city, date, legs }) {
         content:
           'És um especialista em mobilidade urbana. Para cada troço entre dois locais, escolhes o ' +
           'meio de transporte mais prático — a pé, metro, autocarro, elétrico, ferry ou táxi/TVDE — ' +
-          'tendo em conta a distância, o tempo a pé e o relevo da cidade. Responde APENAS com JSON ' +
+          'usando as distâncias e os tempos reais fornecidos (a pé e em transportes públicos). ' +
+          'Prefere andar a pé quando o tempo a pé é curto; sugere transportes quando for longo. ' +
+          'Responde APENAS com JSON ' +
           'válido no formato {"legs":[{"mode":"...","note":"..."}]}, com exatamente o mesmo número ' +
           'de troços e na mesma ordem. A "note" é uma frase curta em português de Portugal. ' +
           'Sem texto antes ou depois do JSON.'
