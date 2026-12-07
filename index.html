@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Routiva — Os teus locais. O teu roteiro.</title><style>
+<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Routiva — Os teus locais. O teu roteiro.</title><style>
 /* Identidade visual e componentes reutilizáveis */
 :root{--blue:#007bb9;--ink:#172d40;--sky:#77c9e9;--peach:#ffc2a8;--bg:#f5f9fc}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px Inter,system-ui,sans-serif}header{background:white;border-bottom:1px solid #dce8ee;padding:18px max(5%,20px);display:flex;align-items:center;justify-content:space-between;gap:12px}.logo{font-size:29px;font-weight:850;letter-spacing:-2px;color:var(--blue)}main{max-width:1120px;margin:auto;padding:36px 24px}h1{font-size:clamp(28px,4vw,46px);letter-spacing:-1.6px;line-height:1.12;margin:12px 0}h2{font-size:22px;margin:0 0 16px}p{line-height:1.6}button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:12px 18px;background:var(--blue);color:white;font-weight:650}button.secondary{background:white;color:var(--ink);border:1px solid #c9dce6}button.small{padding:7px 10px;font-size:13px}button:disabled{opacity:.45;cursor:not-allowed}input,select{border:1px solid #c9dce6;border-radius:10px;padding:12px;background:white;color:var(--ink);width:100%}input[type=checkbox]{width:auto}label{display:block;font-weight:600;margin:12px 0 6px}.panel{background:white;border:1px solid #e0eaf0;border-radius:24px;padding:24px;margin:16px 0}.hero{background:#d8f1fb;border-radius:30px;padding:40px;display:grid;grid-template-columns:1.2fr 1fr;align-items:center;gap:24px;overflow:hidden}.hero svg{width:100%;max-height:300px}.muted{color:#536b7b}.tag{display:inline-block;background:#e1f3fa;padding:5px 10px;border-radius:20px;font-size:12px;font-weight:650}.warn{background:#fff1df;border-radius:12px;padding:12px;margin:12px 0;color:#754411}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{min-width:0}.grow{flex:1}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.item{padding:16px 0;border-bottom:1px solid #e0eaf0}.item:last-child{border:0}.steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}.steps span{padding:8px 12px;border-radius:20px;background:#e5edf2}.steps .active{background:var(--ink);color:white}.day{background:white;color:var(--ink);border:1px solid #c9dce6}.day.active{background:var(--blue);color:white}.map{background:#e8f1e7;border-radius:18px;overflow:hidden}.map svg{width:100%;display:block}.time{font-weight:750;color:var(--blue)}.done{opacity:.6;text-decoration:line-through}a{color:var(--blue)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #e38a55;outline-offset:2px}footer{padding:20px;text-align:center;color:#536b7b;font-size:12px}@media(max-width:700px){main{padding:20px 14px}.grid,.hero{grid-template-columns:1fr}.hero{padding:24px}.hero svg{max-height:180px}.panel{padding:18px}header{padding:12px}.logo{font-size:25px}}
 
@@ -334,7 +334,7 @@ a.itinerary-map-link:hover{background:#eef8fc}
 .itinerary-route-ai{margin-top:12px}
 .itinerary-route-ai p:last-child{margin-bottom:0}
 @media(max-width:850px){.trip-flow .trip-art svg{max-height:240px}}
-@media(max-width:480px){.trip-dates{grid-template-columns:1fr}}
+@media(max-width:480px){.trip-dates{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:400px){
  .agenda-stop{gap:6px}
  .agenda-leg{margin-left:34px}
@@ -347,5 +347,28 @@ a.itinerary-map-link:hover{background:#eef8fc}
 #itinerary-save-status:not(:empty){
  padding:10px 14px;border:1px solid #c8e3f2;border-radius:12px;background:#fff;color:var(--ink);
  box-shadow:0 3px 12px #172d4020;font-weight:650
+}
+/* Espaço para o badge de alojamento e a zona segura abaixo da navegação. */
+@media(max-width:850px){
+ html:has(.trip-flow){
+  --trip-badge-space:64px;
+  --trip-bar-offset:calc(var(--trip-badge-space) + env(safe-area-inset-bottom));
+  --trip-bottom-space:calc(var(--trip-bar-offset) + 96px);
+  scroll-padding-bottom:var(--trip-bottom-space)
+ }
+ body:has(.trip-flow){padding-bottom:var(--trip-bottom-space)}
+ .trip-flow .places-actions{
+  bottom:var(--trip-bar-offset);
+  padding:13px max(16px,env(safe-area-inset-right)) 13px max(16px,env(safe-area-inset-left))
+ }
+ .places-actions>div>*,.trip-details form,.trip-dates>div{min-width:0}
+ .places-actions button{min-width:0;min-height:44px;text-align:center}
+ .places-actions .itinerary-save button{max-width:100%}
+ .trip-dates input[type=date],.places-reservation input[type=time]{
+  display:block;width:100%;min-width:0;max-width:100%;min-height:44px;font-size:16px
+ }
+ .trip-dates input::-webkit-date-and-time-value,.places-reservation input::-webkit-date-and-time-value{
+  min-width:0;margin:0;text-align:left
+ }
 }
 </style></head><body><header><div class="logo">routiva<span style="color:#e38a55">.</span></div><div id="nav"></div></header><main id="app"></main><footer>Routiva · Protótipo funcional · Dados e percursos de demonstração</footer><script src="script.js"></script></body></html>
