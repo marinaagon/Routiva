@@ -576,11 +576,14 @@ async function generate(){
 }
 // Mapa esquemático: posições relativas e linhas entre os locais, sem cartografia real.
 function mapSvg(list){if(!list.length)return '<p style="padding:20px">Sem visitas neste dia.</p>';let ps=list.map(v=>trip.places.find(p=>p.name===v.name)),xs=ps.map(p=>p.lon),ys=ps.map(p=>p.lat),minX=Math.min(...xs),minY=Math.min(...ys),dx=Math.max(...xs)-minX,dy=Math.max(...ys)-minY;let pts=ps.map(p=>[dx?45+(p.lon-minX)/dx*310:200,dy?255-(p.lat-minY)/dy*210:150]);return `<svg viewBox="0 0 400 300" role="img" aria-label="Mapa esquemático das visitas"><rect width="400" height="300" fill="#e5efe5"/>${Array.from({length:8},(_,i)=>`<path d="M${i*60} 0 L${i*60-80} 300 M0 ${i*48} L400 ${i*48+30}" stroke="white" stroke-width="10"/>`).join('')}<path d="M0 280 Q180 220 400 285" stroke="#a4dcec" stroke-width="45" fill="none"/><polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#007bb9" stroke-width="5" stroke-dasharray="7 5"/>${pts.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="16" fill="#007bb9" stroke="white" stroke-width="3"/><text x="${x}" y="${y+5}" text-anchor="middle" fill="white" font-size="14">${i+1}</text>`).join('')}</svg>`}
-function googleMapsLink(list){
- const stops=list.map(v=>{
+function googleMapsStops(list){
+ return list.map(v=>{
   const p=trip.places.find(place=>place.name===v.name);
   return p?.lat!=null&&p?.lon!=null?`${p.lat},${p.lon}`:`${v.name}, ${trip.city}`;
  });
+}
+function googleMapsLink(list){
+ const stops=googleMapsStops(list);
  const params=new URLSearchParams({api:'1'});
  if(stops.length===1){
   params.set('query',stops[0]);
@@ -591,6 +594,56 @@ function googleMapsLink(list){
  params.set('travelmode','walking');
  if(stops.length>2)params.set('waypoints',stops.slice(1,-1).join('|'));
  return `https://www.google.com/maps/dir/?${params}`;
+}
+
+async function loadItineraryMap(list){
+ const map=$('itinerary-map');
+ if(!list.length||list.length>22||map.clientWidth<200||map.clientHeight<200)return;
+ const stops=googleMapsStops(list).map((stop,i)=>
+  i>0&&i<list.length-1?`${list[i].name}, ${trip.city}`.replaceAll('|',' '):stop.replaceAll('|',' '));
+ const fallback=map.firstElementChild,caption=$('itinerary-map-label'),toggle=$('itinerary-map-toggle');
+ try{
+  const res=await fetch('/.netlify/functions/maps-embed',{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({stops}),signal:AbortSignal.timeout(6000)
+  });
+  if(!res.ok||!map.isConnected)return;
+  const data=await res.json();
+  if(!map.isConnected)return;
+  const url=new URL(data.url);
+  const mode=list.length===1?'place':'directions';
+  if(url.origin!=='https://www.google.com'||url.pathname!==`/maps/embed/v1/${mode}`)return;
+  const frame=document.createElement('iframe');
+  frame.title=list.length===1?'Local do dia no Google Maps':'Percurso pedonal do dia no Google Maps';
+  frame.referrerPolicy='strict-origin-when-cross-origin';
+  frame.allowFullscreen=true;
+  frame.hidden=true;
+  frame.src=url.href;
+  const show=interactive=>{
+   frame.hidden=!interactive;
+   fallback.classList.toggle('is-obscured',interactive);
+   caption.textContent=interactive?'Mapa interativo · Google Maps':'Mapa esquemático · Posições relativas das visitas';
+   toggle.textContent=interactive?'Ver mapa esquemático':'Ver mapa interativo';
+  };
+  const recover=()=>{
+   clearTimeout(timeout);
+   show(false);
+   toggle.hidden=true;
+   frame.remove();
+  };
+  const timeout=setTimeout(recover,10000);
+  frame.addEventListener('error',recover,{once:true});
+  frame.addEventListener('load',()=>{
+   clearTimeout(timeout);
+   if(!frame.isConnected)return;
+   toggle.onclick=()=>show(frame.hidden);
+   toggle.hidden=false;
+   show(true);
+  },{once:true});
+  map.append(frame);
+ }catch{
+  // O esquema já está no ecrã se o pedido falhar ou a chave estiver indisponível.
+ }
 }
 
 function agendaCard(v){
@@ -677,8 +730,11 @@ function planView(){
      `<button class="secondary small itinerary-map-link" disabled>Abrir no Google Maps ${placeIcon('external')}</button>`}
    </div>
    <div class="places-scroll" role="region" aria-label="Mapa e sugestões de horários" tabindex="0">
-    <p class="itinerary-map-caption">${placeIcon('info')} Mapa esquemático · Posições relativas das visitas</p>
-    <div class="map itinerary-map">${mapSvg(list)}</div>
+    <p class="itinerary-map-caption">${placeIcon('info')}
+     <span id="itinerary-map-label">Mapa esquemático · Posições relativas das visitas</span>
+     <button id="itinerary-map-toggle" type="button" class="itinerary-map-toggle" aria-controls="itinerary-map" hidden></button>
+    </p>
+    <div id="itinerary-map" class="map itinerary-map"><div>${mapSvg(list)}</div></div>
     <details class="itinerary-route-ai">
      <summary>Sugestão de ordem e horários com IA</summary>
      <p>Pede uma ordem e horários alternativos para este dia.</p>
@@ -692,6 +748,7 @@ function planView(){
    <button id="itinerary-save-btn" onclick="saveItinerary()"></button>
   </div>`);
  renderItinerarySave();
+ loadItineraryMap(list);
 }
 
 // A confirmação manual acompanha a versão do roteiro sem interferir na gravação automática.
