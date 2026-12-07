@@ -155,22 +155,22 @@ body:has(.home-page) #nav{display:contents}
  .home-card summary,.home-card img{min-height:145px}
  .home-card-info{padding-top:17px}
 }
-/* Passo de seleção de locais */
-body:has(.places-page){padding-bottom:calc(82px + env(safe-area-inset-bottom))}
-.places-page{max-width:1450px;margin:0 auto;min-height:0;gap:22px}
-.places-page .intro{padding:10px 0 0}
-.places-page h1{margin-bottom:12px}
-.places-page .steps .active{background:var(--blue)}
+/* Estrutura partilhada pelo fluxo de roteiro */
+body:has(.trip-flow){padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+.trip-flow{max-width:1450px;margin:0 auto;min-height:0;gap:22px}
+.trip-flow .intro{padding:10px 0 0}
+.trip-flow h1{margin-bottom:12px}
+.trip-flow .steps .active{background:var(--blue)}
 .places-summary{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
 .places-advice{display:inline-flex;align-items:center;gap:7px;color:#536b7b;font-size:14px}
-.places-page svg{width:20px;height:20px;flex:none;vertical-align:middle}
+.trip-flow svg{width:20px;height:20px;flex:none;vertical-align:middle}
 .places-advice svg{color:#a3481c;width:18px;height:18px}
-.places-page .split{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;flex:none}
-.places-page .places-pane{
+.trip-flow .split{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;flex:none}
+.trip-flow .places-pane{
  display:flex;flex-direction:column;min-width:0;min-height:0;padding:clamp(16px,2vw,28px);
  border:1px solid #e0eaf0;border-radius:22px
 }
-.places-page .places-pane.right{background:#d8f1fb;border-color:#cbe7f4}
+.trip-flow .places-pane.right{background:#d8f1fb;border-color:#cbe7f4}
 .places-pane h2{margin:0;font-size:22px;letter-spacing:-.4px}
 .places-pane>label{margin-top:14px}
 .places-search{display:flex;align-items:center;position:relative}
@@ -204,7 +204,7 @@ body:has(.places-page){padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 .places-results p,.places-message{margin:4px 0 0;color:#536b7b}
 .places-results button{flex:none;min-width:112px;white-space:nowrap}
 .places-results button.secondary:disabled{opacity:1;color:#35627a;border-color:#c4dbe8}
-.places-page button:not(:disabled):hover{filter:brightness(.94)}
+.trip-flow button:not(:disabled):hover{filter:brightness(.94)}
 .places-empty{text-align:center;padding:clamp(24px,5vw,60px) 8px;color:#395d70}
 .places-empty svg{width:30px;height:30px;color:#0072aa}
 .places-empty p{margin:8px 0 3px;color:var(--ink);font-weight:700}
@@ -244,12 +244,12 @@ body:has(.places-page){padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 .places-actions button{display:inline-flex;align-items:center;gap:8px;justify-content:center}
 .places-back-arrow{display:inline-flex;transform:rotate(180deg)}
 @media(min-width:851px){
- .places-page .split{grid-template-rows:minmax(0,1fr);height:clamp(350px,calc(100dvh - 315px),740px)}
+ .trip-flow .split{grid-template-rows:minmax(0,1fr);height:clamp(350px,calc(100dvh - 315px),740px)}
  .places-pane .places-scroll{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain}
 }
 @media(max-width:850px){
- .places-page .split{grid-template-columns:1fr;gap:14px}
- .places-page .intro{padding-left:0;padding-right:0}
+ .trip-flow .split{grid-template-columns:1fr;gap:14px}
+ .trip-flow .intro{padding-left:0;padding-right:0}
  .places-actions{padding-left:16px;padding-right:16px}
 }
 @media(max-width:400px){
@@ -257,5 +257,78 @@ body:has(.places-page){padding-bottom:calc(82px + env(safe-area-inset-bottom))}
  .places-thumb svg{width:23px;height:23px}
  .places-reservation{grid-template-columns:1fr}
  .places-actions button{padding:11px 12px}
+}
+/* Formulário de viagem e agenda */
+.trip-details{margin-top:0}
+.trip-details form{max-width:540px;margin:0 auto}
+.trip-dates{grid-template-columns:repeat(2,minmax(0,1fr))}
+.trip-flow .trip-art{align-items:center;justify-content:center}
+.trip-flow .trip-art svg{display:block;width:100%;height:auto;max-width:500px;max-height:100%}
+.itinerary-meta{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:#456174}
+.itinerary-meta span{display:inline-flex;align-items:center;gap:5px}
+.itinerary-meta svg{width:17px;height:17px;color:#0072aa}
+.itinerary-days{
+ display:flex;gap:8px;overflow-x:auto;padding:3px;margin:12px -3px -3px;scroll-padding:4px
+}
+.itinerary-days button{
+ flex:none;display:grid;gap:3px;min-width:76px;padding:8px 12px;
+ background:#f4f8fa;border-color:#dce8ee;text-align:center;line-height:1.15
+}
+.itinerary-days button span{font-size:12px;font-weight:600}
+.itinerary-days .active{background:var(--blue);border-color:var(--blue)}
+.agenda-totals{margin-top:8px}
+.itinerary-transport,.itinerary-route-ai{
+ background:#fff;border:1px solid #dceaf2;border-radius:17px;padding:13px
+}
+.itinerary-transport{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:0 12px}
+.itinerary-transport h3{margin:0;font-size:17px}
+.itinerary-transport p,.itinerary-route-ai p{margin:4px 0 10px;color:#536b7b}
+.itinerary-sparkle{
+ display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#ffeadc;color:#a3481c
+}
+.itinerary-transport #transport-status{grid-column:1/-1}
+.itinerary-transport .transport-hint{margin:5px 0 0;font-size:12px}
+.transport-results{list-style:none;padding:0;margin:10px 0 0}
+.transport-results li{display:flex;gap:8px;padding:9px 0;border-top:1px solid #e0eaf0}
+.transport-results svg{color:#0072aa}
+.transport-results p{margin:2px 0 0}
+.itinerary-unscheduled summary,.itinerary-route-ai summary{cursor:pointer;font-weight:700}
+.itinerary-unscheduled summary:focus-visible,.itinerary-route-ai summary:focus-visible,.itinerary-map-link:focus-visible{
+ outline:3px solid #e38a55;outline-offset:3px
+}
+.agenda-timeline{position:relative;list-style:none;margin:14px 0 0;padding:0}
+.agenda-timeline::before{
+ content:"";position:absolute;inset:23px auto 15px 13px;width:2px;background:#c8e3f2
+}
+.agenda-stop{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;position:relative}
+.agenda-number{
+ display:grid;place-items:center;width:28px;height:28px;margin-top:12px;
+ border:1px solid #c8e3f2;border-radius:50%;background:#e5f4fb;color:#075c86;font-weight:750
+}
+.agenda-leg{display:flex;align-items:center;gap:7px;margin:9px 0 9px 39px;color:#456174;font-size:13px}
+.agenda-leg svg{width:18px;height:18px}
+.agenda-stop .time{font-size:13px;margin:0 32px 3px 0}
+.agenda-must{background:#ffeadc;color:#9b3b0d}
+.agenda-booking{background:#dff3fc;color:#005c8a}
+.agenda-move{display:flex;align-items:center;gap:6px;margin-top:9px;color:#456174}
+.agenda-move svg{width:16px;height:16px}
+.agenda-move select{width:auto;max-width:calc(100% - 22px);min-width:0;padding:5px;font-size:12px}
+.itinerary-route-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.itinerary-map-link{
+ display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #c9dce6;
+ border-radius:12px;background:#fff;color:#005c8a;font-size:13px;font-weight:700;text-decoration:none
+}
+a.itinerary-map-link:hover{background:#eef8fc}
+.itinerary-map-link svg,.itinerary-map-caption svg{width:17px;height:17px}
+.trip-flow .itinerary-map svg{width:100%;height:auto;max-height:385px;display:block}
+.itinerary-map p{margin:0}
+.itinerary-map-caption{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:13px;color:#456174}
+.itinerary-route-ai{margin-top:12px}
+.itinerary-route-ai p:last-child{margin-bottom:0}
+@media(max-width:850px){.trip-flow .trip-art svg{max-height:240px}}
+@media(max-width:480px){.trip-dates{grid-template-columns:1fr}}
+@media(max-width:400px){
+ .agenda-stop{gap:6px}
+ .agenda-leg{margin-left:34px}
 }
 </style></head><body><header><div class="logo">routiva<span style="color:#e38a55">.</span></div><div id="nav"></div></header><main id="app"></main><footer>Routiva · Protótipo funcional · Dados e percursos de demonstração</footer><script src="script.js"></script></body></html>

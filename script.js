@@ -7,33 +7,8 @@ const app=document.querySelector('#app'),nav=document.querySelector('#nav');let 
   nav.innerHTML='<span class="tag">Modo demonstração</span>';
  }else if(!view?.classList.contains('home-page')){
   nav.innerHTML=`<div class="row"><button class="secondary small" onclick="home(); $('roteiros-guardados').scrollIntoView()">Os meus roteiros</button>${session?'<button class="secondary small" onclick="logout()">Sair</button>':''}</div>`;
-  applyWorkspace();
  }
  window.scrollTo(0,0);
-}
-// Reorganiza apenas os elementos visuais já renderizados, sem alterar eventos ou dados.
-function applyWorkspace(){
- const nodes=[...app.children];
- const make=(cls)=>{const el=document.createElement('div');el.className=cls;return el};
- const workspace=make('workspace'), split=make('split'), left=make('pane'), right=make('pane right');
- const intro=make('intro'), actions=make('actions');
- const hero=nodes.find(el=>el.classList.contains('hero'));
- if(hero){nodes.filter(el=>el!==hero).forEach(el=>left.append(el));right.append(hero);}
- else {
-  const grid=nodes.find(el=>el.classList.contains('grid'));
-  const formPanel=nodes.find(el=>el.querySelector('form'));
-  if(formPanel){nodes.filter(el=>el!==formPanel).forEach(el=>intro.append(el));left.classList.add('setup-form');left.append(formPanel);right.classList.add('login-visual');right.innerHTML=art;}
-  else if(grid){
-   const idx=nodes.indexOf(grid);
-   nodes.slice(0,idx).forEach(el=>intro.append(el));
-   const panels=[...grid.children];if(panels[0])left.append(panels[0]);if(panels[1])right.append(panels[1]);
-   nodes.slice(idx+1).forEach(el=>actions.append(el));
-  } else return;
- }
- if(intro.children.length)workspace.append(intro);
- split.append(left,right);workspace.append(split);
- if(actions.children.length)workspace.append(actions);
- app.replaceChildren(workspace);
 }
 // Ilustração vetorial original, integrada no próprio HTML.
 const art=`<svg viewBox="0 0 360 260" aria-hidden="true"><circle cx="275" cy="65" r="47" fill="#ffc2a8"/><path d="M0 205 Q80 100 180 190 T360 150 V260 H0Z" fill="#77c9e9"/><rect x="55" y="48" width="230" height="165" rx="22" fill="white" transform="rotate(-8 170 130)"/><path d="M82 160 L125 95 190 150 245 75 M95 75 L250 180" stroke="#c2e6f4" stroke-width="18" fill="none"/><path d="M100 160 Q140 205 180 140 T250 95" stroke="#007bb9" stroke-width="5" stroke-dasharray="8 7" fill="none"/><g fill="#007bb9"><path d="M100 110a23 23 0 0 1 23 23q0 17-23 42-23-25-23-42a23 23 0 0 1 23-23"/><path d="M250 45a23 23 0 0 1 23 23q0 17-23 42-23-25-23-42a23 23 0 0 1 23-23"/></g><g fill="white"><circle cx="100" cy="133" r="8"/><circle cx="250" cy="68" r="8"/></g><circle cx="180" cy="140" r="10" fill="#e38a55"/></svg>`;
@@ -143,19 +118,47 @@ function homeIcon(name) {
  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[name]}</svg>`;
 }
 
-function deleteTrip(i){if(confirm('Eliminar este roteiro?')){trips.splice(i,1);save();home()}}function openTrip(i){trip=trips[i];day=0;planView()}function newTrip(){trip={id:Date.now(),city:'',start:'',end:'',places:[],days:0};setup()}function steps(n){return `<div class="steps">${['Viagem','Locais','Itinerário'].map((s,i)=>`<span class="${i===n?'active':''}">${i+1}. ${s}</span>`).join('')}</div>`}function setup(){screen(`${steps(0)}<h1>Vamos planear a tua viagem</h1><div class="panel"><form onsubmit="startTrip(event)"><label for="city">Cidade</label><input id="city" list="cities" required placeholder="Pesquisa Lisboa, Paris ou Roma" value="${esc(trip.city)}"><datalist id="cities">${Object.keys(catalog).map(c=>`<option value="${c}">`).join('')}</datalist><p class="muted">Cidades disponíveis nesta demonstração: Lisboa, Paris e Roma.</p><div class="grid"><div><label for="start">Data de início</label><input type="date" id="start" required value="${trip.start}"></div><div><label for="end">Data de fim</label><input type="date" id="end" required value="${trip.end}"></div></div><div id="error" role="alert"></div><p><button>Continuar</button></p></form></div>`)}function error(msg){$('error').innerHTML=`<div class="warn">${esc(msg)}</div>`}function startTrip(e){e.preventDefault();let city=Object.keys(catalog).find(c=>c.toLowerCase()===$('city').value.trim().toLowerCase());let start=$('start').value,end=$('end').value;let days=(Date.parse(end)-Date.parse(start))/86400000+1;if(!city)return error('Seleciona uma das cidades de demonstração.');if(!Number.isInteger(days)||days<1||days>30)return error('Seleciona datas válidas, até 30 dias.');if(trip.city!==city)trip.places=[];Object.assign(trip,{city,start,end,days});trip.places=trip.places.filter(p=>!p.booking||dates().includes(p.booking.date));placesView()}
+function deleteTrip(i){if(confirm('Eliminar este roteiro?')){trips.splice(i,1);save();home()}}function openTrip(i){trip=trips[i];day=0;planView()}function newTrip(){trip={id:Date.now(),city:'',start:'',end:'',places:[],days:0};setup()}function steps(n){
+ return `<div class="steps" aria-label="Passos do roteiro">${['Viagem','Locais','Itinerário'].map((s,i)=>`<span ${i===n?'class="active" aria-current="step"':''}>${i+1}. ${s}</span>`).join('')}</div>`;
+}
+function tripFlow(step,title,summary,panels,back,next=''){
+ screen(`<div class="trip-flow workspace">
+  <div class="intro">${steps(step)}<h1>${title}</h1>${summary}</div>
+  <div class="split">${panels}</div>
+  <div class="places-actions"><div>
+   <button class="secondary" onclick="${back}()"><span class="places-back-arrow">${homeIcon('arrow')}</span> Voltar</button>
+   ${next}
+  </div></div>
+ </div>`);
+}
+function setup(){
+ tripFlow(0,'Vamos planear a tua viagem','',`
+  <section class="pane places-pane">
+   <div class="places-scroll trip-details">
+    <form id="trip-form" onsubmit="startTrip(event)">
+     <label for="city">Cidade</label>
+     <input id="city" list="cities" required placeholder="Pesquisa Lisboa, Paris ou Roma" value="${esc(trip.city)}">
+     <datalist id="cities">${Object.keys(catalog).map(c=>`<option value="${c}"></option>`).join('')}</datalist>
+     <p class="muted">Cidades disponíveis nesta demonstração: Lisboa, Paris e Roma.</p>
+     <div class="grid trip-dates">
+      <div><label for="start">Data de início</label><input id="start" type="date" required value="${esc(trip.start)}"></div>
+      <div><label for="end">Data de fim</label><input id="end" type="date" required value="${esc(trip.end)}"></div>
+     </div>
+     <div id="error" role="alert"></div>
+    </form>
+   </div>
+  </section>
+  <div class="pane right places-pane trip-art">${art}</div>`,
+  'home',`<button type="submit" form="trip-form">Continuar ${homeIcon('arrow')}</button>`);
+}
+function error(msg){$('error').innerHTML=`<div class="warn">${esc(msg)}</div>`}function startTrip(e){e.preventDefault();let city=Object.keys(catalog).find(c=>c.toLowerCase()===$('city').value.trim().toLowerCase());let start=$('start').value,end=$('end').value;let days=(Date.parse(end)-Date.parse(start))/86400000+1;if(!city)return error('Seleciona uma das cidades de demonstração.');if(!Number.isInteger(days)||days<1||days>30)return error('Seleciona datas válidas, até 30 dias.');if(trip.city!==city)trip.places=[];Object.assign(trip,{city,start,end,days});trip.places=trip.places.filter(p=>!p.booking||dates().includes(p.booking.date));placesView()}
 // Seleção de locais. A pesquisa e a lista têm áreas independentes de atualização.
 function placesView(){
- screen(`<div class="places-page workspace">
-  <div class="intro">
-   ${steps(1)}
-   <h1>O que queres visitar?</h1>
+ tripFlow(1,'O que queres visitar?',`
    <div class="places-summary">
     <strong>${esc(trip.city)} · ${trip.days} ${trip.days===1?'dia':'dias'} · <span id="places-total"></span></strong>
     <span class="places-advice">${placeIcon('info')} Recomendamos 4 locais por dia para explorares a cidade ao teu ritmo.</span>
-   </div>
-  </div>
-  <div class="split">
+   </div>`,`
    <section class="pane places-pane" aria-labelledby="places-search-title">
     <h2 id="places-search-title">Adicionar locais</h2>
     <label for="search">Pesquisar local</label>
@@ -174,19 +177,20 @@ function placesView(){
     </div>
     <progress id="places-progress" aria-label="Locais adicionados face ao limite de locais"></progress>
     <div id="places-list" class="places-scroll" role="region" aria-label="Locais adicionados" tabindex="0"></div>
-   </section>
-  </div>
-  <div class="places-actions"><div>
-   <button class="secondary" onclick="setup()"><span class="places-back-arrow">${homeIcon('arrow')}</span> Voltar</button>
-   <button id="places-create" onclick="generate()">Criar itinerário ${homeIcon('arrow')}</button>
-  </div></div>
- </div>`);
+   </section>`,
+  'setup',`<button id="places-create" onclick="generate()">Criar itinerário ${homeIcon('arrow')}</button>`);
  renderDraftPlaces();
  results();
 }
 
 function placeIcon(name){
  const shapes={
+  external:'<path d="M13 5h6v6m0-6-9 9m-2-9H5v14h14v-3"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  walk:'<circle cx="13" cy="4" r="2"/><path d="m6 11 4-3 3 1 2 4h4m-7-4-2 6 4 2 2 4m-6-6-4 6"/>',
+  transit:'<rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14m-11 7-2 3m10-3 2 3M8 15h.01m8 0h.01"/>',
+  car:'<path d="m5 10 2-5h10l2 5m-14 0h14l2 3v5H3v-5l2-3Zm1 8v2m12-2v2M7 14h.01m10 0h.01"/>',
+  sparkle:'<path d="M10 3c0 5 2 7 7 7-5 0-7 2-7 7 0-5-2-7-7-7 5 0 7-2 7-7Zm9 10c0 3 1 4 4 4-3 0-4 1-4 4 0-3-1-4-4-4 3 0 4-1 4-4Z"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
   search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
   close:'<path d="m6 6 12 12M18 6 6 18"/>',
@@ -385,9 +389,120 @@ async function generate(){for(let p of trip.places){if(p.booking&&(!dates().incl
  let day=[];for(const p of g){let candidate=best([...day.map(v=>trip.places.find(x=>x.name===v.name)),p]);if(candidate)day=candidate;else trip.unscheduled.push(p.name)}trip.plan.push(day)});persist();day=0;planView()}
 // Mapa esquemático: posições relativas e linhas entre os locais, sem cartografia real.
 function mapSvg(list){if(!list.length)return '<p style="padding:20px">Sem visitas neste dia.</p>';let ps=list.map(v=>trip.places.find(p=>p.name===v.name)),xs=ps.map(p=>p.lon),ys=ps.map(p=>p.lat),minX=Math.min(...xs),minY=Math.min(...ys),dx=Math.max(...xs)-minX,dy=Math.max(...ys)-minY;let pts=ps.map(p=>[dx?45+(p.lon-minX)/dx*310:200,dy?255-(p.lat-minY)/dy*210:150]);return `<svg viewBox="0 0 400 300" role="img" aria-label="Mapa esquemático das visitas"><rect width="400" height="300" fill="#e5efe5"/>${Array.from({length:8},(_,i)=>`<path d="M${i*60} 0 L${i*60-80} 300 M0 ${i*48} L400 ${i*48+30}" stroke="white" stroke-width="10"/>`).join('')}<path d="M0 280 Q180 220 400 285" stroke="#a4dcec" stroke-width="45" fill="none"/><polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#007bb9" stroke-width="5" stroke-dasharray="7 5"/>${pts.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="16" fill="#007bb9" stroke="white" stroke-width="3"/><text x="${x}" y="${y+5}" text-anchor="middle" fill="white" font-size="14">${i+1}</text>`).join('')}</svg>`}
-function planView(){let list=trip.plan[day],km=list.reduce((a,b)=>a+b.km,0),walkTime=list.reduce((a,b)=>a+b.travel,0);screen(`${steps(2)}<span class="tag">O teu roteiro</span><h1>${esc(trip.city)}, à tua maneira.</h1><p>${dateLabel(trip.start)} – ${dateLabel(trip.end)} · ${trip.days} dias</p><div class="row">${dates().map((d,i)=>`<button class="day ${day===i?'active':''}" onclick="day=${i};planView()">Dia ${i+1} · ${dateLabel(d)}</button>`).join('')}</div>${trip.unscheduled.length?`<div class="warn"><strong>Locais não agendados (${trip.unscheduled.length})</strong><p>Não foi possível encaixar estas visitas nos horários e limites definidos.</p>${trip.unscheduled.map(n=>`<div class="item row"><span class="grow">${esc(n)} ${trip.places.find(p=>p.name===n).must?'· Obrigatório':''}</span><button class="secondary small" onclick="removeVisit(${trip.places.findIndex(p=>p.name===n)})">Retirar</button></div>`).join('')}</div>`:''}<div class="grid"><section class="panel"><h2>Dia ${day+1} · Agenda</h2><p class="muted">${list.length} visitas · ${km.toFixed(1)} km · ${walkTime} min a pé ${geoStatus==='google'?'(Google Maps)':'(estimativa)'}</p>${list.map((v,i)=>{let p=trip.places.find(p=>p.name===v.name),idx=trip.places.indexOf(p);return `<div class="item">${i?`<p class="muted">↓ ${v.travel} min a pé · ${v.km.toFixed(1)} km</p>${legNote(list[i-1].name,v.name)}`:''}<div class="time">${fmt(v.start)} – ${fmt(v.end)}</div><h3 class="${p.visited?'done':''}">${i+1}. ${esc(p.name)}</h3>${p.must?'<span class="tag">Obrigatório</span> ':''}${p.booking?'<span class="tag">Reserva fixa</span>':''}<label><input type="checkbox" ${p.visited?'checked':''} onchange="visit(${idx},this.checked)"> Visitado</label><div class="row"><button class="secondary small" onclick="removeVisit(${idx})">Retirar</button>${!p.booking&&trip.days>1?`<select aria-label="Mover ${esc(p.name)}" class="grow" onchange="moveVisit(${idx},Number(this.value))"><option value="${day}">Mover para outro dia</option>${dates().map((d,j)=>j!==day?`<option value="${j}">Dia ${j+1}</option>`:'').join('')}</select>`:''}</div></div>`}).join('')||'<p>Dia livre.</p>'}${list.length>1?`<p><button class="secondary small" id="transport-btn" onclick="suggestTransport()">Sugerir transportes com IA</button></p><div id="transport-status"></div>`:'<p class="muted">Precisas de pelo menos duas visitas no mesmo dia para receberes sugestões de transporte.</p>'}</section><section class="panel"><h2>O teu percurso</h2><div class="map">${mapSvg(list)}</div><p class="muted">Mapa esquemático, sem ruas reais. ${geoStatus==='google'?'Distâncias e tempos reais do Google Maps.':'Distâncias e tempos aproximados.'}</p>${list.length?`<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/${list.map(v=>encodeURIComponent(v.name+', '+trip.city)).join('/')}/">Consultar locais no Google Maps ↗</a>`:''}</section></div><section class="panel"><h2>Sugestão da IA</h2><p class="muted">Pede à IA uma ordem e horários alternativos para este dia. A chave da OpenAI fica no servidor e nunca é enviada para o browser.</p><div id="ai-box"><p class="muted">Ainda sem sugestão. Clica em «Sugerir com IA».</p></div><p><button id="ai-btn" onclick="suggestWithAI()">Sugerir com IA</button></p></section><div class="row"><button class="secondary" onclick="home()">Os meus roteiros</button><button class="secondary" onclick="if(confirm('Reorganizar todas as visitas?'))placesView()">Editar lista de locais</button></div>`)}
+function googleMapsLink(list){
+ const stops=list.map(v=>{
+  const p=trip.places.find(place=>place.name===v.name);
+  return p?.lat!=null&&p?.lon!=null?`${p.lat},${p.lon}`:`${v.name}, ${trip.city}`;
+ });
+ const params=new URLSearchParams({api:'1'});
+ if(stops.length===1){
+  params.set('query',stops[0]);
+  return `https://www.google.com/maps/search/?${params}`;
+ }
+ params.set('origin',stops[0]);
+ params.set('destination',stops.at(-1));
+ params.set('travelmode','walking');
+ if(stops.length>2)params.set('waypoints',stops.slice(1,-1).join('|'));
+ return `https://www.google.com/maps/dir/?${params}`;
+}
+
+function agendaCard(v){
+ const i=trip.places.findIndex(p=>p.name===v.name),p=trip.places[i],category=placeCategory(p);
+ return `<article class="places-card">
+  <div class="places-thumb">${placeIcon(category.icon)}</div>
+  <div class="places-card-content">
+   <div class="time">${fmt(v.start)} – ${fmt(v.end)}</div>
+   <h3>${esc(p.name)}</h3>
+   ${category.label?`<p>${esc(category.label)}</p>`:''}
+   ${p.must||p.booking?`<div class="places-chips">
+    ${p.must?`<span class="places-chip agenda-must">${placeIcon('star')} Local obrigatório</span>`:''}
+    ${p.booking?`<span class="places-chip agenda-booking">${placeIcon('ticket')} Reserva às ${esc(p.booking.time)}</span>`:''}
+   </div>`:''}
+   ${!p.booking&&trip.days>1?`<div class="agenda-move">
+    ${homeIcon('calendar')}
+    <select aria-label="Mover ${esc(p.name)} para outro dia" onchange="moveVisit(${i},Number(this.value))">
+     <option value="${day}">Mover para outro dia</option>
+     ${dates().map((d,j)=>j!==day?`<option value="${j}">Dia ${j+1} · ${dateLabel(d)}</option>`:'').join('')}
+    </select>
+   </div>`:''}
+  </div>
+  <button class="places-icon-button places-remove" aria-label="Retirar ${esc(p.name)}" onclick="removeVisit(${i})">${placeIcon('trash')}</button>
+ </article>`;
+}
+
+function itineraryDay(index){
+ const offset=document.querySelector('.itinerary-days').scrollLeft;
+ day=index;
+ planView();
+ document.querySelector('.itinerary-days').scrollLeft=offset;
+ document.querySelector('.itinerary-days [aria-pressed="true"]').focus({preventScroll:true});
+}
+
+function planView(){
+ const list=trip.plan[day],km=list.reduce((sum,v)=>sum+v.km,0),
+  walkTime=list.reduce((sum,v)=>sum+v.travel,0),total=trip.plan.reduce((sum,visits)=>sum+visits.length,0);
+ const googleDistance=geoStatus==='google'&&list.length>1&&list.slice(1).every((v,i)=>geoWalk[list[i].name+'|'+v.name]);
+ const walkingDistance=km=>km.toLocaleString('pt-PT',{minimumFractionDigits:1,maximumFractionDigits:1})+' km';
+ tripFlow(2,`O teu roteiro em ${esc(trip.city)}`,`
+  <div class="itinerary-meta">
+   <span>${homeIcon('calendar')} ${dateLabel(trip.start)} – ${dateLabel(trip.end)} · ${trip.days} ${trip.days===1?'dia':'dias'}</span>
+   <span>${homeIcon('pin')} ${total} ${total===1?'local':'locais'}</span>
+  </div>
+  <div class="itinerary-days" role="group" aria-label="Selecionar dia">
+   ${dates().map((d,i)=>`<button class="day ${day===i?'active':''}" aria-pressed="${day===i}" onclick="itineraryDay(${i})"><strong>Dia ${i+1}</strong><span>${dateLabel(d)}</span></button>`).join('')}
+  </div>`,`
+  <section class="pane places-pane" aria-labelledby="agenda-title">
+   <h2 id="agenda-title">Dia ${day+1} · A tua agenda</h2>
+   <div class="itinerary-meta agenda-totals">
+    <span>${homeIcon('pin')} ${list.length} ${list.length===1?'visita':'visitas'}</span>
+    <span>${homeIcon('route')} ${walkingDistance(km)}</span>
+    <span>${placeIcon('clock')} ${walkTime} min a pé${googleDistance?' (Google Maps)':''}</span>
+   </div>
+   <div class="places-scroll" role="region" aria-label="Agenda e sugestões de transportes" tabindex="0">
+    <section class="itinerary-transport">
+     <span class="itinerary-sparkle">${placeIcon('sparkle')}</span>
+     <div><h3>Otimiza as tuas deslocações</h3>
+      <p>Descobre alternativas de transporte para o teu percurso.</p>
+      <button class="secondary small" id="transport-btn" onclick="suggestTransport()" ${list.length<2?'disabled':''}>Sugerir transportes com IA</button>
+      ${list.length<2?'<p class="transport-hint">Disponível com duas ou mais visitas no mesmo dia.</p>':''}
+     </div>
+     <div id="transport-status" aria-live="polite">${transportResults(list)}</div>
+    </section>
+    ${trip.unscheduled?.length?`<details class="warn itinerary-unscheduled">
+     <summary>Locais não agendados (${trip.unscheduled.length})</summary>
+     <p>Não foi possível encaixar estas visitas nos horários e limites definidos.</p>
+     ${trip.unscheduled.map(name=>{
+      const i=trip.places.findIndex(p=>p.name===name);
+      return `<div class="item row"><span class="grow">${esc(name)} ${trip.places[i]?.must?'· Obrigatório':''}</span>
+       <button class="places-icon-button" aria-label="Retirar ${esc(name)}" onclick="removeVisit(${i})">${placeIcon('trash')}</button></div>`;
+     }).join('')}
+    </details>`:''}
+    ${list.length?`<ol class="agenda-timeline" role="list">${list.map((v,i)=>`<li>
+     ${i?`<div class="agenda-leg">${placeIcon('walk')} ${v.travel} min a pé · ${walkingDistance(v.km)}</div>`:''}
+     <div class="agenda-stop"><span class="agenda-number" aria-hidden="true">${i+1}</span>${agendaCard(v)}</div>
+    </li>`).join('')}</ol>`:'<div class="places-empty">'+homeIcon('pin')+'<p>Não há visitas neste dia.</p></div>'}
+   </div>
+  </section>
+  <section class="pane right places-pane" aria-labelledby="route-title">
+   <div class="itinerary-route-heading">
+    <h2 id="route-title">O teu percurso</h2>
+    ${list.length?`<a class="itinerary-map-link" href="${esc(googleMapsLink(list))}" target="_blank" rel="noopener">Abrir no Google Maps ${placeIcon('external')}</a>`:
+     `<button class="secondary small itinerary-map-link" disabled>Abrir no Google Maps ${placeIcon('external')}</button>`}
+   </div>
+   <div class="places-scroll" role="region" aria-label="Mapa e sugestões de horários" tabindex="0">
+    <p class="itinerary-map-caption">${placeIcon('info')} Mapa esquemático · Posições relativas das visitas</p>
+    <div class="map itinerary-map">${mapSvg(list)}</div>
+    <details class="itinerary-route-ai">
+     <summary>Sugestão de ordem e horários com IA</summary>
+     <p>Pede uma ordem e horários alternativos para este dia.</p>
+     <p><button id="ai-btn" class="secondary small" onclick="suggestWithAI()" ${list.length?'':'disabled'}>Sugerir com IA</button></p>
+     <div id="ai-box" aria-live="polite"></div>
+    </details>
+   </div>
+  </section>`,'placesView');
+}
 // Alterações ao roteiro: recalcula apenas os dias afetados e guarda o resultado.
-function visit(i,checked){trip.places[i].visited=checked;persist();planView()}function removeVisit(i){if(!confirm('Retirar este local do roteiro?'))return;let name=trip.places[i].name;trip.places.splice(i,1);trip.plan=trip.plan.map(s=>s.some(v=>v.name===name)?best(s.filter(v=>v.name!==name).map(v=>trip.places.find(p=>p.name===v.name))):s);trip.unscheduled=trip.unscheduled.filter(n=>n!==name);persist();planView()}function moveVisit(i,target){if(target===day)return;let p=trip.places[i];if(p.booking){alert('Uma reserva fixa não pode ser movida.');return planView()}let dest=best([...trip.plan[target].map(v=>trip.places.find(x=>x.name===v.name)),p]);if(!dest){alert('Não é possível mover: horários, deslocações ou limite diário incompatíveis.');return planView()}trip.plan[day]=best(trip.plan[day].filter(v=>v.name!==p.name).map(v=>trip.places.find(x=>x.name===v.name)));trip.plan[target]=dest;persist();day=target;planView()}
+function removeVisit(i){if(!confirm('Retirar este local do roteiro?'))return;let name=trip.places[i].name;trip.places.splice(i,1);trip.plan=trip.plan.map(s=>s.some(v=>v.name===name)?best(s.filter(v=>v.name!==name).map(v=>trip.places.find(p=>p.name===v.name))):s);trip.unscheduled=trip.unscheduled.filter(n=>n!==name);persist();planView()}function moveVisit(i,target){if(target===day)return;let p=trip.places[i];if(p.booking){alert('Uma reserva fixa não pode ser movida.');return planView()}let dest=best([...trip.plan[target].map(v=>trip.places.find(x=>x.name===v.name)),p]);if(!dest){alert('Não é possível mover: horários, deslocações ou limite diário incompatíveis.');return planView()}trip.plan[day]=best(trip.plan[day].filter(v=>v.name!==p.name).map(v=>trip.places.find(x=>x.name===v.name)));trip.plan[target]=dest;persist();day=target;planView()}
 // Chama a função Netlify, que fala com a OpenAI sem expor a chave no cliente.
 async function suggestWithAI(){
  const box=$('ai-box'),btn=$('ai-btn');if(!box)return;
@@ -408,28 +523,49 @@ async function suggestWithAI(){
   if(btn)btn.disabled=false;
  }
 }
-// Mostra a sugestão de transporte já recebida para o troço entre dois locais.
-function legNote(from,to){const t=aiTransport.byLeg[from+'|'+to],tr=geoTransit[from+'|'+to];return (tr?`<p class="muted">Transportes públicos: ${Math.round(tr.sec/60)} min (Google Maps)</p>`:'')+(t?`<p class="muted">➜ Sugestão: <strong>${esc(t.mode)}</strong>${t.note?' — '+esc(t.note):''}</p>`:'')}
+function transportResults(list){
+ const items=list.slice(1).map((visit,i)=>{
+  const from=list[i].name,to=visit.name,key=from+'|'+to;
+  const suggestion=aiTransport.byLeg[key],transit=geoTransit[key];
+  if(!suggestion&&!transit)return '';
+  const mode=suggestion?.mode||'Transportes públicos';
+  const type=normalizeSearch(mode);
+  const icon=/pe|walk/.test(type)?'walk':/taxi|tvde|carro/.test(type)?'car':'transit';
+  return `<li>
+   ${placeIcon(icon)} <div><strong>${esc(from)} → ${esc(to)}</strong>
+   <p>${esc(mode)}${suggestion?.note?` · ${esc(suggestion.note)}`:''}</p>
+   ${transit?`<p class="transport-hint">Transportes públicos: ${Math.round(transit.sec/60)} min (Google Maps)</p>`:''}</div>
+  </li>`;
+ }).filter(Boolean);
+ return items.length?`<ul class="transport-results">${items.join('')}</ul>`:'';
+}
+
 // Pede à IA o meio de transporte mais adequado para cada troço do dia.
 async function suggestTransport(){
- const list=trip.plan[day];
- if(list.length<2)return;
- const box=$('transport-status'),btn=$('transport-btn');
- if(btn)btn.disabled=true;
- if(box)box.innerHTML='<p class="muted">A consultar o Google Maps e a IA…</p>';
+ const list=trip.plan[day],box=$('transport-status'),btn=$('transport-btn');
+ if(list.length<2||!box||!btn)return;
+ const city=trip.city,date=dates()[day],pts=list.map(v=>trip.places.find(p=>p.name===v.name));
+ btn.disabled=true;
+ box.innerHTML='<p class="muted">A consultar o Google Maps e a IA…</p>';
  try{
-  const pts=list.map(v=>trip.places.find(p=>p.name===v.name));
-  try{geoTransit=await loadMatrix(pts,'TRANSIT')}catch(e){geoTransit={}}
-  const legs=[];for(let i=1;i<list.length;i++){const from=list[i-1].name,to=list[i].name,w=geoWalk[from+'|'+to],t=geoTransit[from+'|'+to];legs.push({from,to,km:Number(list[i].km.toFixed(2)),walk:list[i].travel,walkMin:w?Math.round(w.sec/60):null,transitMin:t?Math.round(t.sec/60):null})}
-  const res=await fetch('/.netlify/functions/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'transport',city:trip.city,date:dates()[day],legs})});
+  const transit=await loadMatrix(pts,'TRANSIT').catch(()=>({}));
+  if(!box.isConnected)return;
+  const legs=list.slice(1).map((visit,i)=>{
+   const from=list[i].name,to=visit.name,key=from+'|'+to,w=geoWalk[key],t=transit[key];
+   return {from,to,km:Number(visit.km.toFixed(2)),walk:visit.travel,walkMin:w?Math.round(w.sec/60):null,transitMin:t?Math.round(t.sec/60):null};
+  });
+  const res=await fetch('/.netlify/functions/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'transport',city,date,legs})});
   const data=await res.json().catch(()=>({}));
+  if(!box.isConnected)return;
   if(!res.ok)throw new Error(data.error||('Erro '+res.status+' ao contactar a IA.'));
   if(!Array.isArray(data.legs)||!data.legs.length)throw new Error('A IA não devolveu sugestões de transporte.');
+  Object.assign(geoTransit,transit);
   data.legs.forEach((l,i)=>{const leg=legs[i];if(leg)aiTransport.byLeg[leg.from+'|'+leg.to]={mode:l.mode,note:l.note}});
-  planView();
+  box.innerHTML=transportResults(list);
  }catch(err){
-  if(box)box.innerHTML='<div class="warn" role="alert">Não foi possível obter sugestões de transporte: '+esc(err.message)+'</div>';
-  if(btn)btn.disabled=false;
+  box.innerHTML='<div class="warn" role="alert">Não foi possível obter sugestões de transporte: '+esc(err.message)+'</div>';
+ }finally{
+  btn.disabled=false;
  }
 }
 // A homepage é pública, incluindo em modo de demonstração.
