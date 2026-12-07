@@ -1,6 +1,16 @@
 // Catálogo local: define as cidades disponíveis e serve de reserva se o Google Maps falhar.
 const catalog={Lisboa:[['Castelo de São Jorge',38.7139,-9.1335,90,9,18],['Praça do Comércio',38.7078,-9.1367,45,0,24],['Mosteiro dos Jerónimos',38.6979,-9.2066,90,10,17],['Torre de Belém',38.6916,-9.216,60,10,17],['Miradouro da Senhora do Monte',38.7191,-9.1328,30,0,24],['Museu do Azulejo',38.725,-9.1138,90,10,18],['Oceanário',38.7635,-9.0937,120,10,19],['Elevador de Santa Justa',38.712,-9.139,45,9,19],["Padrão dos Descobrimentos",38.6936,-9.2057,45,10,18],["Pastéis de Belém",38.6975,-9.2032,30,8,21],["Palácio Nacional da Ajuda",38.7078,-9.1975,90,10,18],["Miradouro de Santa Luzia",38.7115,-9.1301,30,0,24],["Miradouro de São Pedro de Alcântara",38.7151,-9.1441,30,0,24],["Miradouro Portas do Sol",38.7122,-9.13,30,0,24],["Praça de Luís de Camões",38.7108,-9.1431,20,0,24],["Avenida da Liberdade",38.7202,-9.1455,45,0,24],["MAAT",38.6958,-9.1948,90,10,19],["Gulbenkian",38.7376,-9.1548,120,10,18],["Chiado",38.7108,-9.1411,60,0,24],["Baixa de Lisboa",38.712,-9.138,60,0,24],["Rua Augusta",38.7098,-9.1376,30,0,24],["Bairro Alto",38.7135,-9.145,60,0,24],["Príncipe Real",38.7167,-9.1495,45,0,24],["Cais do Sodré",38.7069,-9.1456,45,0,24],["Largo do Carmo",38.712,-9.1405,30,0,24],["Lx Factory",38.7035,-9.1783,90,10,19],["Ribeira das Naus",38.7068,-9.1407,30,0,24],["Manteigaria",38.7107,-9.1428,20,8,20],["Alfama",38.7118,-9.1285,90,0,24],["Praça da Figueira",38.7137,-9.1382,20,0,24],["Feira da Ladra",38.7155,-9.1249,60,9,17],["Sé Catedral de Lisboa",38.7098,-9.1327,45,10,18]],Paris:[['Torre Eiffel',48.8584,2.2945,90,9,22],['Louvre',48.8606,2.3376,120,9,18],['Notre-Dame',48.853,2.3499,60,8,18],['Arco do Triunfo',48.8738,2.295,60,10,22],['Sacré-Cœur',48.8867,2.3431,60,8,20],['Jardim do Luxemburgo',48.8462,2.3372,45,8,18]],Roma:[['Coliseu',41.8902,12.4922,90,9,17],['Panteão',41.8986,12.4769,60,9,18],['Fontana di Trevi',41.9009,12.4833,30,0,24],['Museus do Vaticano',41.9065,12.4536,120,9,18],['Piazza Navona',41.8992,12.4731,45,0,24],['Fórum Romano',41.8925,12.4853,90,9,17]]};
-const app=document.querySelector('#app'),nav=document.querySelector('#nav');let trips=[],session=false;try{trips=JSON.parse(localStorage.getItem('routivaTrips')||'[]');session=localStorage.getItem('routivaSession')==='yes'}catch(e){}let trip,day=0;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const $=id=>document.getElementById(id);const fmt=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;const dates=()=>Array.from({length:trip.days},(_,i)=>new Date(Date.parse(trip.start+'T00:00:00Z')+i*86400000).toISOString().slice(0,10));const dateLabel=d=>new Date(d+'T12:00:00').toLocaleDateString('pt-PT',{day:'numeric',month:'short'});function save(){try{localStorage.setItem('routivaTrips',JSON.stringify(trips))}catch(e){alert('Não foi possível guardar neste navegador.')}}function persist(){let i=trips.findIndex(t=>t.id===trip.id);if(i<0)trips.push(trip);else trips[i]=trip;save()}function screen(html){app.innerHTML=html;nav.innerHTML=session?'<div class="row"><button class="secondary small" onclick="home()">Os meus roteiros</button><button class="secondary small" onclick="logout()">Sair</button></div>':'<span class="tag">Modo demonstração</span>';if(session) applyWorkspace();window.scrollTo(0,0)}
+const app=document.querySelector('#app'),nav=document.querySelector('#nav');let trips=[],session=false;try{trips=JSON.parse(localStorage.getItem('routivaTrips')||'[]');session=localStorage.getItem('routivaSession')==='yes'}catch(e){}let trip,day=0;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const $=id=>document.getElementById(id);const fmt=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;const dates=()=>Array.from({length:trip.days},(_,i)=>new Date(Date.parse(trip.start+'T00:00:00Z')+i*86400000).toISOString().slice(0,10));const dateLabel=d=>new Date(d+'T12:00:00').toLocaleDateString('pt-PT',{day:'numeric',month:'short'});function save(){try{localStorage.setItem('routivaTrips',JSON.stringify(trips))}catch(e){alert('Não foi possível guardar neste navegador.')}}function persist(){let i=trips.findIndex(t=>t.id===trip.id);if(i<0)trips.push(trip);else trips[i]=trip;save()}function screen(html){
+ app.innerHTML=html;
+ const view=app.firstElementChild;
+ if(view?.classList.contains('login-layout')){
+  nav.innerHTML='<span class="tag">Modo demonstração</span>';
+ }else if(!view?.classList.contains('home-page')){
+  nav.innerHTML=`<div class="row"><button class="secondary small" onclick="home(); $('roteiros-guardados').scrollIntoView()">Os meus roteiros</button>${session?'<button class="secondary small" onclick="logout()">Sair</button>':''}</div>`;
+  applyWorkspace();
+ }
+ window.scrollTo(0,0);
+}
 // Reorganiza apenas os elementos visuais já renderizados, sem alterar eventos ou dados.
 function applyWorkspace(){
  const nodes=[...app.children];
@@ -27,8 +37,113 @@ function applyWorkspace(){
 }
 // Ilustração vetorial original, integrada no próprio HTML.
 const art=`<svg viewBox="0 0 360 260" aria-hidden="true"><circle cx="275" cy="65" r="47" fill="#ffc2a8"/><path d="M0 205 Q80 100 180 190 T360 150 V260 H0Z" fill="#77c9e9"/><rect x="55" y="48" width="230" height="165" rx="22" fill="white" transform="rotate(-8 170 130)"/><path d="M82 160 L125 95 190 150 245 75 M95 75 L250 180" stroke="#c2e6f4" stroke-width="18" fill="none"/><path d="M100 160 Q140 205 180 140 T250 95" stroke="#007bb9" stroke-width="5" stroke-dasharray="8 7" fill="none"/><g fill="#007bb9"><path d="M100 110a23 23 0 0 1 23 23q0 17-23 42-23-25-23-42a23 23 0 0 1 23-23"/><path d="M250 45a23 23 0 0 1 23 23q0 17-23 42-23-25-23-42a23 23 0 0 1 23-23"/></g><g fill="white"><circle cx="100" cy="133" r="8"/><circle cx="250" cy="68" r="8"/></g><circle cx="180" cy="140" r="10" fill="#e38a55"/></svg>`;
-// Ecrã de entrada em duas colunas. O botão mantém a função enter() original.
-function login(){screen(`<section class="login-layout"><div class="login-form"><div class="login-content"><span class="tag">Planeia à tua maneira</span><h1>Os teus locais.<br>O teu roteiro.</h1><p>Transforma a tua lista de locais num plano diário e aproveita cada momento da viagem.</p><button onclick="enter()">G &nbsp; Continuar com Google (demo)</button><p class="muted">Não é necessário iniciar sessão numa conta real.</p></div></div><div class="login-visual">${art}<div class="login-visual-copy"><h2>Mais tempo para descobrir.</h2><p>Os locais que queres visitar, organizados num só roteiro.</p></div></div></section>`)}function enter(){session=true;try{localStorage.setItem('routivaSession','yes')}catch(e){}home()}function logout(){session=false;try{localStorage.removeItem('routivaSession')}catch(e){}login()}function home(){screen(`<section class="hero"><div><span class="tag">O próximo destino espera por ti</span><h1>Onde vamos?</h1><p>Tu escolhes os locais. A Routiva organiza o caminho.</p><button onclick="newTrip()">+ Criar roteiro</button></div>${art}</section><h2 style="margin-top:32px">Os meus roteiros</h2>${trips.length?trips.map((t,i)=>`<div class="panel row"><div class="grow"><span class="tag">${t.days} dias</span><h2>${esc(t.city)}</h2><p>${dateLabel(t.start)} – ${dateLabel(t.end)} · ${t.places.length} locais</p></div><button onclick="openTrip(${i})">Ver roteiro</button><button class="secondary" onclick="deleteTrip(${i})">Eliminar</button></div>`).join(''):'<div class="panel muted">Ainda não tens roteiros. Cria a tua primeira viagem.</div>'}`)}function deleteTrip(i){if(confirm('Eliminar este roteiro?')){trips.splice(i,1);save();home()}}function openTrip(i){trip=trips[i];day=0;planView()}function newTrip(){trip={id:Date.now(),city:'',start:'',end:'',places:[],days:0};setup()}function steps(n){return `<div class="steps">${['Viagem','Locais','Itinerário'].map((s,i)=>`<span class="${i===n?'active':''}">${i+1}. ${s}</span>`).join('')}</div>`}function setup(){screen(`${steps(0)}<h1>Vamos planear a tua viagem</h1><div class="panel"><form onsubmit="startTrip(event)"><label for="city">Cidade</label><input id="city" list="cities" required placeholder="Pesquisa Lisboa, Paris ou Roma" value="${esc(trip.city)}"><datalist id="cities">${Object.keys(catalog).map(c=>`<option value="${c}">`).join('')}</datalist><p class="muted">Cidades disponíveis nesta demonstração: Lisboa, Paris e Roma.</p><div class="grid"><div><label for="start">Data de início</label><input type="date" id="start" required value="${trip.start}"></div><div><label for="end">Data de fim</label><input type="date" id="end" required value="${trip.end}"></div></div><div id="error" role="alert"></div><p><button>Continuar</button></p></form></div>`)}function error(msg){$('error').innerHTML=`<div class="warn">${esc(msg)}</div>`}function startTrip(e){e.preventDefault();let city=Object.keys(catalog).find(c=>c.toLowerCase()===$('city').value.trim().toLowerCase());let start=$('start').value,end=$('end').value;let days=(Date.parse(end)-Date.parse(start))/86400000+1;if(!city)return error('Seleciona uma das cidades de demonstração.');if(!Number.isInteger(days)||days<1||days>30)return error('Seleciona datas válidas, até 30 dias.');if(trip.city!==city)trip.places=[];Object.assign(trip,{city,start,end,days});trip.places=trip.places.filter(p=>!p.booking||dates().includes(p.booking.date));placesView()}
+function login(){
+ screen(`<section class="login-layout">
+  <div class="login-form"><div class="login-content">
+   <h1>Iniciar sessão</h1>
+   <button onclick="enter()">G &nbsp; Continuar com Google (demo)</button>
+   <p class="muted">Não é necessário iniciar sessão numa conta real.</p>
+   <button class="secondary login-back" onclick="home()">Voltar à homepage</button>
+  </div></div>
+  <div class="login-visual">${art}</div>
+ </section>`);
+}
+function enter(){
+ session=true;
+ try{localStorage.setItem('routivaSession','yes')}catch(e){}
+ home();
+}
+function logout(){
+ session=false;
+ try{localStorage.removeItem('routivaSession')}catch(e){}
+ home();
+}
+function home() {
+ const features = [
+  ['pin', 'Escolhe os locais', 'Reúne os teus pontos de interesse num só lugar.'],
+  ['calendar', 'Cria o teu itinerário', 'Organiza os locais por dia, com base na proximidade.'],
+  ['sliders', 'Personaliza a viagem', 'Ajusta ao teu ritmo, preferências e reservas.'],
+  ['route', 'Aproveita melhor cada dia', 'Otimiza as deslocações e explora com mais tempo.']
+ ];
+ const examples = [
+  ['Lisboa', 'lisboa.jpg', 5, 12, 'Praça do Comércio, Castelo de São Jorge e Mosteiro dos Jerónimos.'],
+  ['Londres', 'londres_1.jpg', 3, 9, 'Palácio de Westminster, National Gallery e Tower Bridge.'],
+  ['Roma', 'roma_1.jpg', 4, 11, 'Coliseu, Fórum Romano e Fontana di Trevi.']
+ ];
+ screen(`<div class="home-page" id="inicio">
+  <section class="home-hero" aria-labelledby="home-title">
+   <div>
+    <h1 id="home-title">Menos tempo a planear.<br>Mais tempo a explorar.</h1>
+    <p>Transforma os locais que queres visitar<br class="home-desktop-break"> num itinerário otimizado, organizado e adaptado à tua viagem.</p>
+    <button class="home-cta" onclick="newTrip()">Criar um plano ${homeIcon('arrow')}</button>
+   </div>
+   <div class="home-art">${art}</div>
+  </section>
+  <section class="home-features" aria-label="Funcionalidades">
+   ${features.map(([icon, title, description]) => `<article>
+    <span class="home-feature-icon">${homeIcon(icon)}</span>
+    <div><h2>${title}</h2><p>${description}</p></div>
+   </article>`).join('')}
+  </section>
+  <section class="home-inspiration" id="explorar" aria-labelledby="inspiration-title">
+   <div class="home-section-heading">
+    <div>
+     <h2 id="inspiration-title">Alguns roteiros para te inspirares</h2>
+     <p>Descobre sugestões de viagens e vê como a Routiva organiza o teu itinerário.</p>
+    </div>
+    <a class="home-outline" href="#exemplos">Ver todos os roteiros ${homeIcon('arrow')}</a>
+   </div>
+   <div class="home-cards" id="exemplos">
+    ${examples.map(([city, photo, days, count, highlights]) => `<details class="home-card">
+     <summary>
+      <img src="assets/${photo}" alt="" width="210" height="176">
+      <span class="home-card-info">
+       <strong>${city}</strong>
+       <span>${homeIcon('calendar')} ${days} dias</span>
+       <span>${homeIcon('pin')} ${count} locais</span>
+      </span>
+      <span class="home-card-arrow">${homeIcon('arrow')}</span>
+     </summary>
+     <p><strong>Exemplo demonstrativo</strong><br>Locais em destaque: ${highlights}</p>
+    </details>`).join('')}
+   </div>
+  </section>
+  <section class="home-saved" id="roteiros-guardados" aria-labelledby="saved-title">
+   <h2 id="saved-title">Os meus roteiros</h2>
+   ${trips.length ? trips.map((t, i) => `<div class="panel row">
+    <div class="grow"><span class="tag">${t.days} dias</span><h3>${esc(t.city)}</h3>
+    <p>${dateLabel(t.start)} – ${dateLabel(t.end)} · ${t.places.length} locais</p></div>
+    <button onclick="openTrip(${i})">Ver roteiro</button>
+    <button class="secondary" onclick="deleteTrip(${i}); $('roteiros-guardados').scrollIntoView()">Eliminar</button>
+   </div>`).join('') : '<div class="panel muted">Ainda não tens roteiros. Cria a tua primeira viagem.</div>'}
+  </section>
+ </div>`);
+ nav.innerHTML = `<nav class="home-nav" aria-label="Navegação principal">
+  <a class="home-nav-start" href="#inicio">Início</a>
+  <a href="#roteiros-guardados">Os meus roteiros</a>
+  <a href="#explorar">Explorar</a>
+ </nav>
+ <div class="home-account">
+  ${session ? `<details>
+   <summary class="home-outline home-profile" aria-label="Sessão de demonstração">${homeIcon('user')}</summary>
+   <button class="secondary small home-signout" onclick="logout()">Sair</button>
+  </details>` : `<button class="home-outline home-profile" aria-label="Iniciar sessão" onclick="login()">${homeIcon('user')}</button>`}
+ </div>`;
+}
+
+function homeIcon(name) {
+ const shapes = {
+  arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  pin: '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+  calendar: '<rect x="3" y="5" width="18" height="17" rx="2"/><path d="M8 3v4m8-4v4M3 10h18m-13 4h.01m4 0h.01m4 0h.01m-8 4h.01m4 0h.01m4 0h.01"/>',
+  sliders: '<path d="M3 5h8m4 0h6M3 12h4m4 0h10M3 19h11m4 0h3M13 3v4M9 10v4m7 3v4"/>',
+  route: '<circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M8 18h3a3 3 0 0 0 0-6 3 3 0 0 1 0-6h5"/>',
+  user: '<circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/>'
+ };
+ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[name]}</svg>`;
+}
+
+function deleteTrip(i){if(confirm('Eliminar este roteiro?')){trips.splice(i,1);save();home()}}function openTrip(i){trip=trips[i];day=0;planView()}function newTrip(){trip={id:Date.now(),city:'',start:'',end:'',places:[],days:0};setup()}function steps(n){return `<div class="steps">${['Viagem','Locais','Itinerário'].map((s,i)=>`<span class="${i===n?'active':''}">${i+1}. ${s}</span>`).join('')}</div>`}function setup(){screen(`${steps(0)}<h1>Vamos planear a tua viagem</h1><div class="panel"><form onsubmit="startTrip(event)"><label for="city">Cidade</label><input id="city" list="cities" required placeholder="Pesquisa Lisboa, Paris ou Roma" value="${esc(trip.city)}"><datalist id="cities">${Object.keys(catalog).map(c=>`<option value="${c}">`).join('')}</datalist><p class="muted">Cidades disponíveis nesta demonstração: Lisboa, Paris e Roma.</p><div class="grid"><div><label for="start">Data de início</label><input type="date" id="start" required value="${trip.start}"></div><div><label for="end">Data de fim</label><input type="date" id="end" required value="${trip.end}"></div></div><div id="error" role="alert"></div><p><button>Continuar</button></p></form></div>`)}function error(msg){$('error').innerHTML=`<div class="warn">${esc(msg)}</div>`}function startTrip(e){e.preventDefault();let city=Object.keys(catalog).find(c=>c.toLowerCase()===$('city').value.trim().toLowerCase());let start=$('start').value,end=$('end').value;let days=(Date.parse(end)-Date.parse(start))/86400000+1;if(!city)return error('Seleciona uma das cidades de demonstração.');if(!Number.isInteger(days)||days<1||days>30)return error('Seleciona datas válidas, até 30 dias.');if(trip.city!==city)trip.places=[];Object.assign(trip,{city,start,end,days});trip.places=trip.places.filter(p=>!p.booking||dates().includes(p.booking.date));placesView()}
 // Pesquisa local, prioridades e reservas com validação.
 function placesView(){screen(`${steps(1)}<h1>O que queres visitar?</h1><p>${esc(trip.city)} · ${trip.days} dias · ${trip.places.length}/${trip.days*4} locais</p><div class="grid"><section class="panel"><h2>Adicionar locais</h2><label for="search">Pesquisar local</label><input id="search" oninput="results()" placeholder="Ex.: museu, jardim…"><div id="results"></div><div id="error" role="alert"></div></section><section class="panel"><h2>A tua lista</h2>${trip.places.map((p,i)=>`<div class="item"><div class="row"><strong class="grow">${esc(p.name)}</strong><button class="secondary small" onclick="removeDraft(${i})">Retirar</button></div><label><input type="checkbox" ${p.must?'checked':''} onchange="trip.places[${i}].must=this.checked"> Local obrigatório</label><label><input type="checkbox" ${p.booking?'checked':''} onchange="bookingToggle(${i},this.checked)"> Tenho reserva</label>${p.booking?`<div class="row"><select aria-label="Dia da reserva" onchange="trip.places[${i}].booking.date=this.value">${dates().map(d=>`<option ${d===p.booking.date?'selected':''} value="${d}">${dateLabel(d)}</option>`).join('')}</select><input aria-label="Hora da reserva" type="time" value="${p.booking.time}" onchange="trip.places[${i}].booking.time=this.value"></div>`:''}</div>`).join('')||'<p class="muted">Adiciona os locais que já escolheste.</p>'}</section></div><div class="row"><button class="secondary" onclick="setup()">Voltar</button><button onclick="generate()" ${trip.places.length?'':'disabled'}>Gerar roteiro →</button></div>`);results()}// Pesquisa tolerante a acentos e nomes alternativos, sem duplicar locais.
 const placeAliases={'Castelo de São Jorge':['Castelo de S. Jorge'],'Miradouro de São Pedro de Alcântara':['Jardim Miradouro de São Pedro de Alcântara']};
@@ -133,5 +248,5 @@ async function suggestTransport(){
   if(btn)btn.disabled=false;
  }
 }
-// Arranque da aplicação: verifica a sessão simulada.
-session?home():login();
+// A homepage é pública, incluindo em modo de demonstração.
+home();
