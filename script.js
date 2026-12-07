@@ -1,6 +1,6 @@
 // Catálogo local: define as cidades disponíveis e serve de reserva se o Google Maps falhar.
 const catalog={Lisboa:[['Castelo de São Jorge',38.7139,-9.1335,90,9,18],['Praça do Comércio',38.7078,-9.1367,45,0,24],['Mosteiro dos Jerónimos',38.6979,-9.2066,90,10,17],['Torre de Belém',38.6916,-9.216,60,10,17],['Miradouro da Senhora do Monte',38.7191,-9.1328,30,0,24],['Museu do Azulejo',38.725,-9.1138,90,10,18],['Oceanário',38.7635,-9.0937,120,10,19],['Elevador de Santa Justa',38.712,-9.139,45,9,19],["Padrão dos Descobrimentos",38.6936,-9.2057,45,10,18],["Pastéis de Belém",38.6975,-9.2032,30,8,21],["Palácio Nacional da Ajuda",38.7078,-9.1975,90,10,18],["Miradouro de Santa Luzia",38.7115,-9.1301,30,0,24],["Miradouro de São Pedro de Alcântara",38.7151,-9.1441,30,0,24],["Miradouro Portas do Sol",38.7122,-9.13,30,0,24],["Praça de Luís de Camões",38.7108,-9.1431,20,0,24],["Avenida da Liberdade",38.7202,-9.1455,45,0,24],["MAAT",38.6958,-9.1948,90,10,19],["Gulbenkian",38.7376,-9.1548,120,10,18],["Chiado",38.7108,-9.1411,60,0,24],["Baixa de Lisboa",38.712,-9.138,60,0,24],["Rua Augusta",38.7098,-9.1376,30,0,24],["Bairro Alto",38.7135,-9.145,60,0,24],["Príncipe Real",38.7167,-9.1495,45,0,24],["Cais do Sodré",38.7069,-9.1456,45,0,24],["Largo do Carmo",38.712,-9.1405,30,0,24],["Lx Factory",38.7035,-9.1783,90,10,19],["Ribeira das Naus",38.7068,-9.1407,30,0,24],["Manteigaria",38.7107,-9.1428,20,8,20],["Alfama",38.7118,-9.1285,90,0,24],["Praça da Figueira",38.7137,-9.1382,20,0,24],["Feira da Ladra",38.7155,-9.1249,60,9,17],["Sé Catedral de Lisboa",38.7098,-9.1327,45,10,18]],Paris:[['Torre Eiffel',48.8584,2.2945,90,9,22],['Louvre',48.8606,2.3376,120,9,18],['Notre-Dame',48.853,2.3499,60,8,18],['Arco do Triunfo',48.8738,2.295,60,10,22],['Sacré-Cœur',48.8867,2.3431,60,8,20],['Jardim do Luxemburgo',48.8462,2.3372,45,8,18]],Roma:[['Coliseu',41.8902,12.4922,90,9,17],['Panteão',41.8986,12.4769,60,9,18],['Fontana di Trevi',41.9009,12.4833,30,0,24],['Museus do Vaticano',41.9065,12.4536,120,9,18],['Piazza Navona',41.8992,12.4731,45,0,24],['Fórum Romano',41.8925,12.4853,90,9,17]]};
-const app=document.querySelector('#app'),nav=document.querySelector('#nav');let trips=[],session=false;try{trips=JSON.parse(localStorage.getItem('routivaTrips')||'[]');session=localStorage.getItem('routivaSession')==='yes'}catch(e){}let trip,day=0;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const $=id=>document.getElementById(id);const fmt=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;const dates=()=>Array.from({length:trip.days},(_,i)=>new Date(Date.parse(trip.start+'T00:00:00Z')+i*86400000).toISOString().slice(0,10));const dateLabel=d=>new Date(d+'T12:00:00').toLocaleDateString('pt-PT',{day:'numeric',month:'short'});function save(){try{localStorage.setItem('routivaTrips',JSON.stringify(trips))}catch(e){alert('Não foi possível guardar neste navegador.')}}function persist(){let i=trips.findIndex(t=>t.id===trip.id);if(i<0)trips.push(trip);else trips[i]=trip;save()}function screen(html){
+const app=document.querySelector('#app'),nav=document.querySelector('#nav');let trips=[],session=false;try{trips=JSON.parse(localStorage.getItem('routivaTrips')||'[]');session=localStorage.getItem('routivaSession')==='yes'}catch(e){}let trip,day=0;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const $=id=>document.getElementById(id);const fmt=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;const dates=()=>Array.from({length:trip.days},(_,i)=>new Date(Date.parse(trip.start+'T00:00:00Z')+i*86400000).toISOString().slice(0,10));const dateLabel=d=>new Date(d+'T12:00:00').toLocaleDateString('pt-PT',{day:'numeric',month:'short'});function save(){try{localStorage.setItem('routivaTrips',JSON.stringify(trips));return true}catch(e){alert('Não foi possível guardar neste navegador.');return false}}function persist(){let i=trips.findIndex(t=>t.id===trip.id);if(i<0)trips.push(trip);else trips[i]=trip;return save()}function screen(html){
  app.innerHTML=html;
  const view=app.firstElementChild;
  if(view?.classList.contains('login-layout')){
@@ -118,7 +118,7 @@ function homeIcon(name) {
  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[name]}</svg>`;
 }
 
-function deleteTrip(i){if(confirm('Eliminar este roteiro?')){trips.splice(i,1);save();home()}}function openTrip(i){trip=trips[i];day=0;planView()}function newTrip(){trip={id:Date.now(),city:'',start:'',end:'',places:[],days:0};setup()}function steps(n){
+function deleteTrip(i){if(confirm('Eliminar este roteiro?')){trips.splice(i,1);save();home()}}function openTrip(i){trip=trips[i];confirmedTripSnapshot=JSON.stringify(trip);day=0;planView()}function newTrip(){confirmedTripSnapshot=null;trip={id:Date.now(),city:'',start:'',end:'',places:[],days:0};setup()}function steps(n){
  return `<div class="steps" aria-label="Passos do roteiro">${['Viagem','Locais','Itinerário'].map((s,i)=>`<span ${i===n?'class="active" aria-current="step"':''}>${i+1}. ${s}</span>`).join('')}</div>`;
 }
 function tripFlow(step,title,summary,panels,back,next=''){
@@ -185,6 +185,8 @@ function placesView(){
 
 function placeIcon(name){
  const shapes={
+  bookmark:'<path d="M6 4h12v17l-6-4-6 4V4Z"/>',
+  check:'<path d="m5 12 4 4L19 6"/>',
   external:'<path d="M13 5h6v6m0-6-9 9m-2-9H5v14h14v-3"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   walk:'<circle cx="13" cy="4" r="2"/><path d="m6 11 4-3 3 1 2 4h4m-7-4-2 6 4 2 2 4m-6-6-4 6"/>',
@@ -499,7 +501,28 @@ function planView(){
      <div id="ai-box" aria-live="polite"></div>
     </details>
    </div>
-  </section>`,'placesView');
+  </section>`,'placesView',`
+  <div class="itinerary-save">
+   <div id="itinerary-save-status" role="status"></div>
+   <button id="itinerary-save-btn" onclick="saveItinerary()"></button>
+  </div>`);
+ renderItinerarySave();
+}
+
+// A confirmação manual acompanha a versão do roteiro sem interferir na gravação automática.
+let confirmedTripSnapshot=null;
+function renderItinerarySave(){
+ const saved=confirmedTripSnapshot===JSON.stringify(trip);
+ const button=$('itinerary-save-btn');
+ const label=saved?'Roteiro guardado':confirmedTripSnapshot?'Guardar alterações':'Guardar nos meus roteiros';
+ button.innerHTML=`${placeIcon(saved?'check':'bookmark')} ${label}`;
+ button.disabled=saved;
+}
+function saveItinerary(){
+ if(!persist())return;
+ confirmedTripSnapshot=JSON.stringify(trip);
+ renderItinerarySave();
+ $('itinerary-save-status').textContent='Roteiro guardado com sucesso!';
 }
 // Alterações ao roteiro: recalcula apenas os dias afetados e guarda o resultado.
 function removeVisit(i){if(!confirm('Retirar este local do roteiro?'))return;let name=trip.places[i].name;trip.places.splice(i,1);trip.plan=trip.plan.map(s=>s.some(v=>v.name===name)?best(s.filter(v=>v.name!==name).map(v=>trip.places.find(p=>p.name===v.name))):s);trip.unscheduled=trip.unscheduled.filter(n=>n!==name);persist();planView()}function moveVisit(i,target){if(target===day)return;let p=trip.places[i];if(p.booking){alert('Uma reserva fixa não pode ser movida.');return planView()}let dest=best([...trip.plan[target].map(v=>trip.places.find(x=>x.name===v.name)),p]);if(!dest){alert('Não é possível mover: horários, deslocações ou limite diário incompatíveis.');return planView()}trip.plan[day]=best(trip.plan[day].filter(v=>v.name!==p.name).map(v=>trip.places.find(x=>x.name===v.name)));trip.plan[target]=dest;persist();day=target;planView()}

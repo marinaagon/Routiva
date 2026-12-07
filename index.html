@@ -331,4 +331,13 @@ a.itinerary-map-link:hover{background:#eef8fc}
  .agenda-stop{gap:6px}
  .agenda-leg{margin-left:34px}
 }
+/* Confirmação de gravação do itinerário */
+.itinerary-save{position:relative}
+#itinerary-save-status{
+ position:absolute;bottom:calc(100% + 18px);right:0;width:max-content;max-width:calc(100vw - 32px)
+}
+#itinerary-save-status:not(:empty){
+ padding:10px 14px;border:1px solid #c8e3f2;border-radius:12px;background:#fff;color:var(--ink);
+ box-shadow:0 3px 12px #172d4020;font-weight:650
+}
 </style></head><body><header><div class="logo">routiva<span style="color:#e38a55">.</span></div><div id="nav"></div></header><main id="app"></main><footer>Routiva · Protótipo funcional · Dados e percursos de demonstração</footer><script src="script.js"></script></body></html>
