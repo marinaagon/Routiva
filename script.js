@@ -144,18 +144,202 @@ function homeIcon(name) {
 }
 
 function deleteTrip(i){if(confirm('Eliminar este roteiro?')){trips.splice(i,1);save();home()}}function openTrip(i){trip=trips[i];day=0;planView()}function newTrip(){trip={id:Date.now(),city:'',start:'',end:'',places:[],days:0};setup()}function steps(n){return `<div class="steps">${['Viagem','Locais','Itinerário'].map((s,i)=>`<span class="${i===n?'active':''}">${i+1}. ${s}</span>`).join('')}</div>`}function setup(){screen(`${steps(0)}<h1>Vamos planear a tua viagem</h1><div class="panel"><form onsubmit="startTrip(event)"><label for="city">Cidade</label><input id="city" list="cities" required placeholder="Pesquisa Lisboa, Paris ou Roma" value="${esc(trip.city)}"><datalist id="cities">${Object.keys(catalog).map(c=>`<option value="${c}">`).join('')}</datalist><p class="muted">Cidades disponíveis nesta demonstração: Lisboa, Paris e Roma.</p><div class="grid"><div><label for="start">Data de início</label><input type="date" id="start" required value="${trip.start}"></div><div><label for="end">Data de fim</label><input type="date" id="end" required value="${trip.end}"></div></div><div id="error" role="alert"></div><p><button>Continuar</button></p></form></div>`)}function error(msg){$('error').innerHTML=`<div class="warn">${esc(msg)}</div>`}function startTrip(e){e.preventDefault();let city=Object.keys(catalog).find(c=>c.toLowerCase()===$('city').value.trim().toLowerCase());let start=$('start').value,end=$('end').value;let days=(Date.parse(end)-Date.parse(start))/86400000+1;if(!city)return error('Seleciona uma das cidades de demonstração.');if(!Number.isInteger(days)||days<1||days>30)return error('Seleciona datas válidas, até 30 dias.');if(trip.city!==city)trip.places=[];Object.assign(trip,{city,start,end,days});trip.places=trip.places.filter(p=>!p.booking||dates().includes(p.booking.date));placesView()}
-// Pesquisa local, prioridades e reservas com validação.
-function placesView(){screen(`${steps(1)}<h1>O que queres visitar?</h1><p>${esc(trip.city)} · ${trip.days} dias · ${trip.places.length}/${trip.days*4} locais</p><div class="grid"><section class="panel"><h2>Adicionar locais</h2><label for="search">Pesquisar local</label><input id="search" oninput="results()" placeholder="Ex.: museu, jardim…"><div id="results"></div><div id="error" role="alert"></div></section><section class="panel"><h2>A tua lista</h2>${trip.places.map((p,i)=>`<div class="item"><div class="row"><strong class="grow">${esc(p.name)}</strong><button class="secondary small" onclick="removeDraft(${i})">Retirar</button></div><label><input type="checkbox" ${p.must?'checked':''} onchange="trip.places[${i}].must=this.checked"> Local obrigatório</label><label><input type="checkbox" ${p.booking?'checked':''} onchange="bookingToggle(${i},this.checked)"> Tenho reserva</label>${p.booking?`<div class="row"><select aria-label="Dia da reserva" onchange="trip.places[${i}].booking.date=this.value">${dates().map(d=>`<option ${d===p.booking.date?'selected':''} value="${d}">${dateLabel(d)}</option>`).join('')}</select><input aria-label="Hora da reserva" type="time" value="${p.booking.time}" onchange="trip.places[${i}].booking.time=this.value"></div>`:''}</div>`).join('')||'<p class="muted">Adiciona os locais que já escolheste.</p>'}</section></div><div class="row"><button class="secondary" onclick="setup()">Voltar</button><button onclick="generate()" ${trip.places.length?'':'disabled'}>Gerar roteiro →</button></div>`);results()}// Pesquisa tolerante a acentos e nomes alternativos, sem duplicar locais.
+// Seleção de locais. A pesquisa e a lista têm áreas independentes de atualização.
+function placesView(){
+ screen(`<div class="places-page workspace">
+  <div class="intro">
+   ${steps(1)}
+   <h1>O que queres visitar?</h1>
+   <div class="places-summary">
+    <strong>${esc(trip.city)} · ${trip.days} ${trip.days===1?'dia':'dias'} · <span id="places-total"></span></strong>
+    <span class="places-advice">${placeIcon('info')} Recomendamos 4 locais por dia para explorares a cidade ao teu ritmo.</span>
+   </div>
+  </div>
+  <div class="split">
+   <section class="pane places-pane" aria-labelledby="places-search-title">
+    <h2 id="places-search-title">Adicionar locais</h2>
+    <label for="search">Pesquisar local</label>
+    <div class="places-search">
+     ${placeIcon('search')}
+     <input id="search" type="text" oninput="results()" placeholder="Ex.: museu, jardim…" autocomplete="off">
+     <button id="places-clear" class="places-icon-button" type="button" aria-label="Limpar pesquisa" onclick="clearPlaceSearch()" hidden>${placeIcon('close')}</button>
+    </div>
+    <div id="error" role="alert"></div>
+    <div id="results" class="places-scroll" aria-live="polite"></div>
+   </section>
+   <section class="pane right places-pane" aria-labelledby="places-list-title">
+    <div class="places-list-heading">
+     <h2 id="places-list-title">A tua lista</h2>
+     <span id="places-count" aria-live="polite"></span>
+    </div>
+    <progress id="places-progress" aria-label="Locais adicionados face ao limite de locais"></progress>
+    <div id="places-list" class="places-scroll" role="region" aria-label="Locais adicionados" tabindex="0"></div>
+   </section>
+  </div>
+  <div class="places-actions"><div>
+   <button class="secondary" onclick="setup()"><span class="places-back-arrow">${homeIcon('arrow')}</span> Voltar</button>
+   <button id="places-create" onclick="generate()">Criar itinerário ${homeIcon('arrow')}</button>
+  </div></div>
+ </div>`);
+ renderDraftPlaces();
+ results();
+}
+
+function placeIcon(name){
+ const shapes={
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
+  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
+  close:'<path d="m6 6 12 12M18 6 6 18"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
+  star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9Z"/>',
+  ticket:'<path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4Zm10 0v2m0 3v2m0 3v2"/>',
+  museum:'<path d="m3 9 9-5 9 5H3Zm0 11h18M6 17v-5m6 5v-5m6 5v-5"/>',
+  park:'<path d="m12 3 5 7h-2l4 6H5l4-6H7l5-7Zm0 13v5"/>',
+  food:'<path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18m13 0V3c-3 1-5 4-5 8v2h5"/>'
+ };
+ if(!shapes[name])return homeIcon('pin');
+ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[name]}</svg>`;
+}
+
+function placeCategory(place){
+ const name=normalizeSearch(place.category||place.name);
+ const categories=[
+  [/museu|museum|galeria|louvre|aquario|oceanario/,'Museu ou espaço cultural','museum'],
+  [/jardim|parque|park|garden/,'Parque ou jardim','park'],
+  [/restaurante|cafe|pastel|padaria/,'Restauração','food'],
+  [/castelo|torre|monumento|palacio|mosteiro|igreja|catedral|basilica/,'Monumento','museum']
+ ];
+ const match=categories.find(([pattern])=>pattern.test(name));
+ return {label:place.category||match?.[1],icon:match?.[2]||'pin'};
+}
+
+function reservationFields(p,i){
+ if(!p.booking)return '';
+ return `<div class="places-reservation">
+  <label>Data da reserva<select onchange="trip.places[${i}].booking.date=this.value">${dates().map(d=>`<option value="${d}" ${d===p.booking.date?'selected':''}>${dateLabel(d)}</option>`).join('')}</select></label>
+  <label>Hora da reserva<input type="time" value="${esc(p.booking.time)}" onchange="trip.places[${i}].booking.time=this.value"></label>
+ </div>`;
+}
+
+function draftPlaceCard(p,i){
+ const category=placeCategory(p);
+ return `<article class="places-card">
+  <div class="places-thumb">${placeIcon(category.icon)}</div>
+  <div class="places-card-content">
+   <h3>${esc(p.name)}</h3>
+   ${category.label?`<p>${esc(category.label)}</p>`:''}
+   <div class="places-chips">
+    <button class="places-chip places-must" aria-pressed="${!!p.must}" onclick="togglePlacePriority(${i},this)">${placeIcon('star')} Local obrigatório</button>
+    <button class="places-chip places-booking" aria-pressed="${!!p.booking}" aria-expanded="${!!p.booking}" aria-controls="places-reservation-${i}" onclick="bookingToggle(${i},this)">${placeIcon('ticket')} Tenho reserva</button>
+   </div>
+   <div id="places-reservation-${i}">${reservationFields(p,i)}</div>
+  </div>
+  <button class="places-icon-button places-remove" aria-label="Retirar ${esc(p.name)}" onclick="removeDraft(${i})">${placeIcon('trash')}</button>
+ </article>`;
+}
+
+function renderDraftPlaces(){
+ const count=trip.places.length,limit=trip.days*4;
+ $('places-total').textContent=`${count}/${limit} locais`;
+ $('places-count').textContent=`${count} de ${limit}`;
+ $('places-progress').max=limit;
+ $('places-progress').value=count;
+ $('places-create').disabled=!count;
+ $('places-list').innerHTML=trip.places.map(draftPlaceCard).join('')||
+  `<div class="places-empty">${homeIcon('pin')}<p>A tua lista ainda está vazia.</p><span>Pesquisa um local e seleciona «Adicionar».</span></div>`;
+}
+
+// Pesquisa tolerante a acentos e nomes alternativos, sem duplicar locais.
 const placeAliases={'Castelo de São Jorge':['Castelo de S. Jorge'],'Miradouro de São Pedro de Alcântara':['Jardim Miradouro de São Pedro de Alcântara']};
 function normalizeSearch(s){return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
 let searchHits=[],searchTimer=null,searchToken=0;
-// Pesquisa locais reais no Google Maps, com atraso para não chamar a API a cada tecla.
-function results(){const q=$('search').value.trim();clearTimeout(searchTimer);searchToken++;if(!q){searchHits=[];$('results').innerHTML='<p class="muted">Escreve o nome de um local para pesquisar.</p>';return}$('results').innerHTML='<p class="muted">A procurar no Google Maps…</p>';const token=searchToken;searchTimer=setTimeout(()=>searchPlaces(q,token),350)}
-async function searchPlaces(q,token){try{const res=await fetch('/.netlify/functions/maps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'search',query:q,city:trip.city})});const data=await res.json().catch(()=>({}));if(token!==searchToken)return;if(!res.ok)throw new Error(data.error||('Erro '+res.status));searchHits=data.places||[];renderHits(searchHits)}catch(err){if(token!==searchToken)return;localResults(q,err.message)}}
-// Sem Google (chave em falta ou sem rede), recorre à lista local de demonstração.
-function localResults(q,msg){const box=$('results');if(!box)return;const n=normalizeSearch(q);searchHits=(catalog[trip.city]||[]).filter(p=>[p[0],...(placeAliases[p[0]]||[])].some(name=>normalizeSearch(name).includes(n))).map(p=>({name:p[0],lat:p[1],lon:p[2],address:'Lista local de demonstração'}));renderHits(searchHits);if(msg)box.insertAdjacentHTML('afterbegin','<div class="warn">Google Maps indisponível: '+esc(msg)+'</div>')}
-function renderHits(hits){const box=$('results');if(!box)return;box.innerHTML=hits.length?hits.map((h,i)=>`<div class="item row"><span class="grow">${esc(h.name)}${h.address?`<br><span class="muted">${esc(h.address)}</span>`:''}</span><button class="small" onclick="addHit(${i})">+ Adicionar</button></div>`).join(''):'<p>Sem resultados. Experimenta outro nome.</p>'}
-function addHit(i){const h=searchHits[i];if(!h)return;addPlaceData(h.name,h.lat,h.lon)}function addPlaceData(name,lat,lon){if(lat==null||lon==null)return error('Este local não tem coordenadas válidas.');if(trip.places.some(p=>p.name===name))return error('Este local já está na lista.');if(trip.places.length>=trip.days*4)return error('Atingiste o limite de locais.');trip.places.push({name,lat,lon,duration:60,open:0,close:24,must:false,booking:null,visited:false});placesView()}function removeDraft(i){trip.places.splice(i,1);placesView()}function bookingToggle(i,on){trip.places[i].booking=on?{date:trip.start,time:'10:00'}:null;placesView()}
+function clearPlaceSearch(){
+ const input=$('search');
+ input.value='';
+ input.focus();
+ results();
+}
+function results(){
+ const input=$('search'),q=input.value.trim();
+ clearTimeout(searchTimer);
+ const token=++searchToken;
+ searchHits=[];
+ $('error').textContent='';
+ $('places-clear').hidden=!input.value;
+ $('results').innerHTML=`<p class="places-message">${q?'A procurar no Google Maps…':'Escreve o nome de um local para pesquisar.'}</p>`;
+ if(q)searchTimer=setTimeout(()=>searchPlaces(q,token),350);
+}
+async function searchPlaces(q,token){
+ try{
+  const res=await fetch('/.netlify/functions/maps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'search',query:q,city:trip.city})});
+  const data=await res.json().catch(()=>({}));
+  if(token!==searchToken||!$('results'))return;
+  if(!res.ok)throw new Error(data.error||('Erro '+res.status));
+  searchHits=data.places||[];
+  renderHits();
+ }catch(err){
+  if(token===searchToken&&$('results'))localResults(q,err.message);
+ }
+}
+function localResults(q,msg){
+ const n=normalizeSearch(q);
+ searchHits=(catalog[trip.city]||[]).filter(p=>[p[0],...(placeAliases[p[0]]||[])].some(name=>normalizeSearch(name).includes(n)))
+  .map(p=>({name:p[0],lat:p[1],lon:p[2],address:'Lista local de demonstração'}));
+ renderHits();
+ if(msg)$('results').insertAdjacentHTML('afterbegin','<div class="warn">Google Maps indisponível: '+esc(msg)+'</div>');
+}
+function renderHits(){
+ $('results').innerHTML=searchHits.length?`<ul class="places-results">${searchHits.map((h,i)=>`<li>
+  <div><strong>${esc(h.name)}</strong>${h.address?`<p>${esc(h.address)}</p>`:''}</div>
+  <button class="small" data-place-hit="${i}" onclick="addHit(${i})"></button>
+ </li>`).join('')}</ul>`:'<p class="places-message">Sem resultados. Experimenta outro nome.</p>';
+ updateHitButtons();
+}
+function isDraftPlace(name){return trip.places.some(p=>p.name===name)}
+function updateHitButtons(){
+ $('results').querySelectorAll('[data-place-hit]').forEach(button=>{
+  const hit=searchHits[Number(button.dataset.placeHit)],added=isDraftPlace(hit.name);
+  button.classList.toggle('secondary',added);
+  button.textContent=added?'✓ Adicionado':'+ Adicionar';
+  button.disabled=added;
+  button.setAttribute('aria-label',added?`${hit.name} adicionado`:`Adicionar ${hit.name}`);
+ });
+}
+function addHit(i){
+ const h=searchHits[i];
+ if(!h||isDraftPlace(h.name))return;
+ if(h.lat==null||h.lon==null)return error('Este local não tem coordenadas válidas.');
+ if(trip.places.length>=trip.days*4)return error('Atingiste o limite de locais.');
+ trip.places.push({name:h.name,lat:h.lat,lon:h.lon,category:h.category,duration:60,open:0,close:24,must:false,booking:null,visited:false});
+ $('error').textContent='';
+ const focused=document.activeElement?.dataset.placeHit===String(i);
+ renderDraftPlaces();
+ updateHitButtons();
+ if(focused){
+  const buttons=[...$('results').querySelectorAll('[data-place-hit]:not(:disabled)')];
+  (buttons.find(b=>Number(b.dataset.placeHit)>i)||buttons.at(-1)||$('search')).focus({preventScroll:true});
+ }
+}
+function removeDraft(i){
+ trip.places.splice(i,1);
+ $('error').textContent='';
+ renderDraftPlaces();
+ updateHitButtons();
+ const buttons=$('places-list').querySelectorAll('.places-remove');
+ (buttons[Math.min(i,buttons.length-1)]||$('search')).focus({preventScroll:true});
+}
+function togglePlacePriority(i,button){
+ const place=trip.places[i];
+ place.must=!place.must;
+ button.setAttribute('aria-pressed',String(place.must));
+}
+function bookingToggle(i,button){
+ const place=trip.places[i];
+ place.booking=place.booking?null:{date:trip.start,time:'10:00'};
+ button.setAttribute('aria-pressed',String(!!place.booking));
+ button.setAttribute('aria-expanded',String(!!place.booking));
+ $(`places-reservation-${i}`).innerHTML=reservationFields(place,i);
+}
 // Tempos/distâncias reais do Google Maps por troço ("origem|destino"); fallback geométrico.
 let geoWalk={},geoTransit={},geoStatus='estimativa';
 // Distância em linha reta, ajustada por um fator aproximado: usada só quando não há rota do Google.

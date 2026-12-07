@@ -46,7 +46,7 @@ async function handleSearch({ query, city }, apiKey) {
       headers: {
         'Content-Type': 'application/json',
         'X-Goog-Api-Key': apiKey,
-        'X-Goog-FieldMask': 'places.displayName,places.formattedAddress,places.location'
+        'X-Goog-FieldMask': 'places.displayName,places.formattedAddress,places.location,places.primaryTypeDisplayName'
       },
       body: JSON.stringify({ textQuery, languageCode: 'pt-PT', maxResultCount: 8 })
     });
@@ -63,6 +63,7 @@ async function handleSearch({ query, city }, apiKey) {
     .map((p) => ({
       name: (p.displayName && p.displayName.text) || 'Local',
       address: p.formattedAddress || '',
+      category: p.primaryTypeDisplayName?.text || '',
       lat: p.location ? p.location.latitude : null,
       lon: p.location ? p.location.longitude : null
     }))
