@@ -526,7 +526,7 @@ function saveItinerary(){
 }
 // Alterações ao roteiro: recalcula apenas os dias afetados e guarda o resultado.
 function removeVisit(i){if(!confirm('Retirar este local do roteiro?'))return;let name=trip.places[i].name;trip.places.splice(i,1);trip.plan=trip.plan.map(s=>s.some(v=>v.name===name)?best(s.filter(v=>v.name!==name).map(v=>trip.places.find(p=>p.name===v.name))):s);trip.unscheduled=trip.unscheduled.filter(n=>n!==name);persist();planView()}function moveVisit(i,target){if(target===day)return;let p=trip.places[i];if(p.booking){alert('Uma reserva fixa não pode ser movida.');return planView()}let dest=best([...trip.plan[target].map(v=>trip.places.find(x=>x.name===v.name)),p]);if(!dest){alert('Não é possível mover: horários, deslocações ou limite diário incompatíveis.');return planView()}trip.plan[day]=best(trip.plan[day].filter(v=>v.name!==p.name).map(v=>trip.places.find(x=>x.name===v.name)));trip.plan[target]=dest;persist();day=target;planView()}
-// Chama a função Netlify, que fala com a OpenAI sem expor a chave no cliente.
+// Chama a função Netlify, que fala com o Gemini sem expor a chave no cliente.
 async function suggestWithAI(){
  const box=$('ai-box'),btn=$('ai-btn');if(!box)return;
  const list=trip.plan[day];

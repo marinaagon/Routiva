@@ -1,6 +1,6 @@
 # Site estático na raiz do repositório + funções serverless em netlify/functions.
 # As chaves definem-se nas variáveis de ambiente da Netlify (nunca no repositório):
-#   OPENAI_API_KEY      — usada por netlify/functions/chat.js
+#   GEMINI_API_KEY      — usada por netlify/functions/chat.js
 #   GOOGLE_MAPS_API_KEY — usada por netlify/functions/maps.js
 [build]
   publish = "."

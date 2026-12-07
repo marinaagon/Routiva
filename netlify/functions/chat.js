@@ -1,23 +1,23 @@
-// Netlify Function: ponte segura entre a app e a API da OpenAI.
-// A chave só existe aqui, no servidor, lida de process.env.OPENAI_API_KEY.
+// Netlify Function: ponte segura entre a app e a API do Google Gemini.
+// A chave só existe aqui, no servidor, lida de process.env.GEMINI_API_KEY.
 // O browser nunca a vê — apenas chama /.netlify/functions/chat.
 //
 // Tarefas suportadas (campo "task" no corpo do pedido):
 //   route     (por omissão) — sugere a ordem/horários de um dia
 //   transport              — sugere o meio de transporte de cada troço
 
-const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
-const MODEL = 'gpt-5.4-mini';
+const MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
 
 exports.handler = async function (event) {
   if (event.httpMethod !== 'POST') {
     return respond(405, { error: 'Método não permitido. Usa POST.' });
   }
 
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return respond(500, {
-      error: 'A variável de ambiente OPENAI_API_KEY não está configurada na Netlify.'
+      error: 'A variável de ambiente GEMINI_API_KEY não está configurada na Netlify.'
     });
   }
 
@@ -35,34 +35,61 @@ exports.handler = async function (event) {
     return respond(400, { error: prompt.error });
   }
 
+  const request = {
+    systemInstruction: { parts: [{ text: prompt.system }] },
+    contents: [{ role: 'user', parts: [{ text: prompt.user }] }]
+  };
+  if (task === 'transport') {
+    request.generationConfig = {
+      responseMimeType: 'application/json',
+      responseJsonSchema: {
+        type: 'object',
+        required: ['legs'],
+        properties: {
+          legs: {
+            type: 'array',
+            minItems: payload.legs.length,
+            maxItems: payload.legs.length,
+            items: {
+              type: 'object',
+              required: ['mode', 'note'],
+              properties: { mode: { type: 'string' }, note: { type: 'string' } }
+            }
+          }
+        }
+      }
+    };
+  }
+
   let res, data;
   try {
-    res = await fetch(OPENAI_URL, {
+    res = await fetch(GEMINI_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + apiKey
+        'x-goog-api-key': apiKey
       },
-      body: JSON.stringify({ model: MODEL, messages: prompt.messages })
+      body: JSON.stringify(request)
     });
     data = await res.json().catch(() => ({}));
-  } catch (err) {
-    return respond(502, { error: 'Não foi possível contactar a IA: ' + err.message });
+  } catch {
+    return respond(502, { error: 'Não foi possível contactar a IA.' });
   }
 
   if (!res.ok) {
-    const detail = (data && data.error && data.error.message) || 'Erro ' + res.status + ' da API da OpenAI.';
-    return respond(res.status, { error: detail });
+    const detail = data?.error?.message || 'Erro ' + res.status + ' da API do Google Gemini.';
+    return respond(res.status, { error: detail.replaceAll(apiKey, '[chave ocultada]') });
   }
 
-  const text = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || '').trim();
+  const parts = data?.candidates?.[0]?.content?.parts ?? [];
+  const text = parts.filter(part => !part.thought && typeof part.text === 'string').map(part => part.text).join('').trim();
   if (!text) {
     return respond(502, { error: 'A IA não devolveu conteúdo.' });
   }
 
   // Na tarefa de transportes, devolvemos também a lista estruturada por troço.
   if (task === 'transport') {
-    const legs = parseLegs(text);
+    const legs = parseLegs(text, payload.legs.length);
     return respond(200, legs ? { suggestion: text, legs } : { suggestion: text });
   }
 
@@ -85,22 +112,14 @@ function buildRoutePrompt({ city, date, places }) {
     return bits.join(' · ');
   });
   return {
-    messages: [
-      {
-        role: 'system',
-        content:
-          'És um assistente de planeamento de viagens. Sugeres a melhor ordem de visita para um ' +
-          'único dia, respeitando duração, horas de abertura e reservas fixas. Responde em português ' +
-          'de Portugal, apenas com a lista ordenada, uma visita por linha, no formato ' +
-          '"HH:MM – Nome do local (N min)". Sem introduções nem comentários extra.'
-      },
-      {
-        role: 'user',
-        content:
-          'Cidade: ' + city + '\nData: ' + (date || 'a definir') + '\nLocais a visitar:\n' +
-          lines.join('\n') + '\n\nSugere a ordem e os horários para um só dia.'
-      }
-    ]
+    system:
+      'És um assistente de planeamento de viagens. Sugeres a melhor ordem de visita para um ' +
+      'único dia, respeitando duração, horas de abertura e reservas fixas. Responde em português ' +
+      'de Portugal, apenas com a lista ordenada, uma visita por linha, no formato ' +
+      '"HH:MM – Nome do local (N min)". Sem introduções nem comentários extra.',
+    user:
+      'Cidade: ' + city + '\nData: ' + (date || 'a definir') + '\nLocais a visitar:\n' +
+      lines.join('\n') + '\n\nSugere a ordem e os horários para um só dia.'
   };
 }
 
@@ -118,36 +137,28 @@ function buildTransportPrompt({ city, date, legs }) {
     return i + 1 + '. ' + l.from + ' → ' + l.to + ' (' + (bits.join(', ') || 'distância desconhecida') + ')';
   });
   return {
-    messages: [
-      {
-        role: 'system',
-        content:
-          'És um especialista em mobilidade urbana. Para cada troço entre dois locais, escolhes o ' +
-          'meio de transporte mais prático — a pé, metro, autocarro, elétrico, ferry ou táxi/TVDE — ' +
-          'usando as distâncias e os tempos reais fornecidos (a pé e em transportes públicos). ' +
-          'Prefere andar a pé quando o tempo a pé é curto; sugere transportes quando for longo. ' +
-          'Responde APENAS com JSON ' +
-          'válido no formato {"legs":[{"mode":"...","note":"..."}]}, com exatamente o mesmo número ' +
-          'de troços e na mesma ordem. A "note" é uma frase curta em português de Portugal. ' +
-          'Sem texto antes ou depois do JSON.'
-      },
-      {
-        role: 'user',
-        content:
-          'Cidade: ' + (city || 'Lisboa') + '\nData: ' + (date || 'a definir') +
-          '\nTroços:\n' + lines.join('\n') + '\n\nIndica o meio de transporte para cada troço.'
-      }
-    ]
+    system:
+      'És um especialista em mobilidade urbana. Para cada troço entre dois locais, escolhes o ' +
+      'meio de transporte mais prático — a pé, metro, autocarro, elétrico, ferry ou táxi/TVDE — ' +
+      'usando as distâncias e os tempos reais fornecidos (a pé e em transportes públicos). ' +
+      'Prefere andar a pé quando o tempo a pé é curto; sugere transportes quando for longo. ' +
+      'Responde APENAS com JSON ' +
+      'válido no formato {"legs":[{"mode":"...","note":"..."}]}, com exatamente o mesmo número ' +
+      'de troços e na mesma ordem. A "note" é uma frase curta em português de Portugal. ' +
+      'Sem texto antes ou depois do JSON.',
+    user:
+      'Cidade: ' + (city || 'Lisboa') + '\nData: ' + (date || 'a definir') +
+      '\nTroços:\n' + lines.join('\n') + '\n\nIndica o meio de transporte para cada troço.'
   };
 }
 
 // Extrai a lista de troços da resposta da IA, com ou sem blocos de código markdown.
-function parseLegs(text) {
+function parseLegs(text, expectedCount) {
   const cleaned = text.replace(/```(?:json)?/gi, '').trim();
   try {
     const data = JSON.parse(cleaned);
     const legs = Array.isArray(data) ? data : data.legs;
-    if (!Array.isArray(legs) || legs.length === 0) return null;
+    if (!Array.isArray(legs) || legs.length !== expectedCount) return null;
     return legs.map((l) => ({
       mode: String((l && l.mode) || '').trim(),
       note: String((l && l.note) || '').trim()

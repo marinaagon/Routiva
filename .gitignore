@@ -1,4 +1,4 @@
-# Segredos locais: a chave da OpenAI nunca deve ser versionada.
+# Segredos locais: as chaves das APIs nunca devem ser versionadas.
 .env
 .env.*
 !.env.example
