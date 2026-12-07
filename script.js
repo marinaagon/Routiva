@@ -290,7 +290,7 @@ async function searchPlaces(q,token){
 function localResults(q,msg){
  const n=normalizeSearch(q);
  searchHits=(catalog[trip.city]||[]).filter(p=>[p[0],...(placeAliases[p[0]]||[])].some(name=>normalizeSearch(name).includes(n)))
-  .map(p=>({name:p[0],lat:p[1],lon:p[2],address:'Lista local de demonstração'}));
+  .map(([name,lat,lon,duration,open,close])=>({name,lat,lon,duration,open,close,address:'Lista local de demonstração'}));
  renderHits();
  if(msg)$('results').insertAdjacentHTML('afterbegin','<div class="warn">Google Maps indisponível: '+esc(msg)+'</div>');
 }
@@ -316,7 +316,7 @@ function addHit(i){
  if(!h||isDraftPlace(h.name))return;
  if(h.lat==null||h.lon==null)return error('Este local não tem coordenadas válidas.');
  if(trip.places.length>=trip.days*4)return error('Atingiste o limite de locais.');
- trip.places.push({name:h.name,lat:h.lat,lon:h.lon,category:h.category,duration:60,open:0,close:24,must:false,booking:null,visited:false});
+ trip.places.push({name:h.name,lat:h.lat,lon:h.lon,category:h.category,duration:h.duration??60,open:h.open??0,close:h.close??24,must:false,booking:null,visited:false});
  $('error').textContent='';
  const focused=document.activeElement?.dataset.placeHit===String(i);
  renderDraftPlaces();
@@ -346,49 +346,234 @@ function bookingToggle(i,button){
  button.setAttribute('aria-expanded',String(!!place.booking));
  $(`places-reservation-${i}`).innerHTML=reservationFields(place,i);
 }
-// Tempos/distâncias reais do Google Maps por troço ("origem|destino"); fallback geométrico.
-let geoWalk={},geoTransit={},geoStatus='estimativa';
-// Distância em linha reta, ajustada por um fator aproximado: usada só quando não há rota do Google.
-function straight(a,b){if(!a||!b)return 0;let r=Math.PI/180;return 6371*2*Math.asin(Math.sqrt(Math.sin((b.lat-a.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((b.lon-a.lon)*r/2)**2))*1.25}
-function distance(a,b){if(!a||!b)return 0;let c=geoWalk[a.name+'|'+b.name];return c?c.m/1000:straight(a,b)}function walk(a,b){if(!a||!b)return 0;let c=geoWalk[a.name+'|'+b.name];return c?Math.max(1,Math.round(c.sec/60)):Math.ceil(straight(a,b)/4.5*60)}function minutes(s){let [h,m]=s.split(':').map(Number);return h*60+m}
-// Vai buscar ao Google Maps os tempos/distâncias entre todos os locais do roteiro.
-async function loadMatrix(points,mode){if(!points||points.length<2)return{};const res=await fetch('/.netlify/functions/maps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'matrix',mode,points:points.map(p=>({lat:p.lat,lon:p.lon}))})});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||('Erro '+res.status));const names=points.map(p=>p.name),map={};(data.cells||[]).forEach(c=>{const a=names[c.o],b=names[c.d];if(a&&b)map[a+'|'+b]={sec:c.sec,m:c.m}});return map}
-// Simula uma sequência diária: respeita abertura, duração, deslocação e horas fixas.
-function schedule(list){let time=9*60,prev=null,out=[];for(let p of list){let travel=walk(prev,p),arrival=Math.max(time+travel,p.open*60),start=p.booking?minutes(p.booking.time):arrival;if(!Number.isFinite(start)||start<arrival||start+p.duration>Math.min(19*60,p.close*60))return null;out.push({name:p.name,start,end:start+p.duration,travel,km:distance(prev,p)});time=start+p.duration;prev=p}return out}
-// Testa todas as ordens possíveis (máximo de quatro visitas por dia).
-function best(list){if(list.length>4)return null;let winner=null,score=Infinity;function perm(left,seq){if(!left.length){let s=schedule(seq);if(s){let cost=s.reduce((a,b)=>a+b.travel,0)*2+(s.at(-1)?.end||540)/60;if(cost<score){score=cost;winner=s}}return}left.forEach((p,i)=>perm(left.filter((_,j)=>i!==j),[...seq,p]))}perm(list,[]);return winner}
-// Sugestões de transporte já pedidas à IA, indexadas pelo troço (origem → destino).
+// A matriz pedonal é partilhada pelo planeamento e pelas sugestões opcionais de transporte.
+let geoWalk={},geoTransit={},walkingMatrixKey;
 let aiTransport={byLeg:{}};
-// Junta locais geograficamente próximos no mesmo dia, com reservas fixas sempre respeitadas.
-function cluster(places,dayCount,dayOfBooking){
- const groups=Array.from({length:dayCount},()=>[]),free=[],overflow=[];
- for(const s of places){const d=s.booking?dayOfBooking[s.booking.date]:undefined;if(d==null)free.push(s);else if(groups[d].length<4)groups[d].push(s);else overflow.push(s)}
- const centre=g=>({lat:g.reduce((a,p)=>a+p.lat,0)/g.length,lon:g.reduce((a,p)=>a+p.lon,0)/g.length});
- // Trata primeiro os locais mais afastados do centro: evitam ficar "encalhados" no último dia com espaço.
- const middle={lat:places.reduce((a,p)=>a+p.lat,0)/places.length,lon:places.reduce((a,p)=>a+p.lon,0)/places.length};
- free.sort((a,b)=>distance(middle,b)-distance(middle,a));
- // Sementes dos dias vazios: o local livre mais afastado dos grupos já formados.
- for(let d=0;d<dayCount;d++){
-  if(groups[d].length)continue;
-  const seeded=groups.filter(g=>g.length);let pick=-1,far=-1;
-  free.forEach((p,i)=>{const near=seeded.length?Math.min(...seeded.map(g=>distance(centre(g),p))):1e9;if(near>far){far=near;pick=i}});
-  if(pick>=0)groups[d].push(free.splice(pick,1)[0]);
- }
- // Cada local livre restante cola ao grupo mais próximo que ainda tenha espaço.
- for(const p of free){
-  let pickD=-1,bestD=Infinity;
-  for(let d=0;d<dayCount;d++){
-   if(groups[d].length>=4||!groups[d].length)continue;
-   const dist=distance(centre(groups[d]),p);
-   if(dist<bestD){bestD=dist;pickD=d}
-  }
-  if(pickD<0)overflow.push(p);else groups[pickD].push(p);
- }
- return {groups,overflow};
+
+function straight(a,b){
+ const radians=Math.PI/180;
+ const chord=Math.sin((b.lat-a.lat)*radians/2)**2+
+  Math.cos(a.lat*radians)*Math.cos(b.lat*radians)*Math.sin((b.lon-a.lon)*radians/2)**2;
+ return 6371*2*Math.asin(Math.sqrt(Math.min(1,chord)));
 }
-async function generate(){for(let p of trip.places){if(p.booking&&(!dates().includes(p.booking.date)||!p.booking.time))return error('Confirma a data e hora de todas as reservas.')}const box=$('error');if(box)box.innerHTML='<div class="warn">A calcular distâncias reais no Google Maps…</div>';geoWalk={};geoTransit={};geoStatus='google';try{geoWalk=await loadMatrix(trip.places,'WALK')}catch(err){geoStatus='estimativa'}const dayList=dates(),dayOfBooking={};dayList.forEach((d,i)=>dayOfBooking[d]=i);const {groups,overflow}=cluster(trip.places,dayList.length,dayOfBooking);aiTransport={byLeg:{}};trip.plan=[];trip.unscheduled=overflow.map(p=>p.name);groups.forEach(g=>{let ordered=best(g);if(ordered){trip.plan.push(ordered);return}
- // Rede de segurança: se o grupo não couber de uma vez, encaixa visita a visita.
- let day=[];for(const p of g){let candidate=best([...day.map(v=>trip.places.find(x=>x.name===v.name)),p]);if(candidate)day=candidate;else trip.unscheduled.push(p.name)}trip.plan.push(day)});persist();day=0;planView()}
+
+function walkingLeg(from,to){
+ const cell=geoWalk[from.name+'|'+to.name];
+ if(cell)return {travel:Math.max(1,Math.round(cell.sec/60)),km:cell.m/1000,measured:true};
+ const km=straight(from,to)*1.25;
+ return {travel:Math.ceil(km/4.5*60),km,measured:false};
+}
+
+function minutes(s){let [h,m]=s.split(':').map(Number);return h*60+m}
+
+async function loadMatrix(points,mode){
+ if(!points||points.length<2)return {};
+ const res=await fetch('/.netlify/functions/maps',{
+  method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({task:'matrix',mode,points:points.map(p=>({lat:p.lat,lon:p.lon}))})
+ });
+ const data=await res.json().catch(()=>({}));
+ if(!res.ok)throw new Error(data.error||('Erro '+res.status));
+ const map={};
+ for(const c of data.cells||[]){
+  const from=points[c.o],to=points[c.d];
+  if(from&&to&&Number.isFinite(c.sec)&&c.sec>=0&&Number.isFinite(c.m)&&c.m>=0){
+   map[from.name+'|'+to.name]={sec:c.sec,m:c.m};
+  }
+ }
+ return map;
+}
+
+function schedule(list,leg){
+ let time=9*60,prev=null;
+ const visits=[];
+ for(const p of list){
+  const segment=prev?leg(prev,p):{travel:0,km:0,measured:false};
+  const arrival=Math.max(time+segment.travel,(p.open??0)*60);
+  const start=p.booking?minutes(p.booking.time):arrival;
+  const end=start+(p.duration??60);
+  if(!Number.isFinite(end)||start<arrival||end>Math.min(19*60,(p.close??24)*60))return null;
+  visits.push({name:p.name,start,end,...segment});
+  time=end;
+  prev=p;
+ }
+ return visits;
+}
+
+// Os limiares pedonais pesam na escolha sem tornar uma visita inviável.
+function dailyCost(visits){
+ let walk=0,km=0,activity=0,longLegs=0;
+ for(const v of visits){
+  walk+=v.travel;
+  km+=v.km;
+  activity+=v.end-v.start;
+  longLegs+=Math.max(0,v.travel-15)*0.25+Math.max(0,v.travel-20)*0.65;
+ }
+ const workload=activity+walk;
+ return walk+3*km+longLegs+1.25*Math.max(0,walk-60)+2*Math.max(0,walk-90)+workload**2/1200;
+}
+
+// Com quatro visitas, testar as 24 ordens possíveis é preferível a aproximar o percurso com 2-opt.
+function best(list,leg=walkingLeg){
+ if(list.length>4)return null;
+ let winner=null,score=Infinity;
+ function permute(remaining,sequence){
+  if(remaining.length){
+   remaining.forEach((place,i)=>permute(remaining.filter((_,j)=>i!==j),[...sequence,place]));
+   return;
+  }
+  const visits=schedule(sequence,leg);
+  if(!visits)return;
+  const cost=dailyCost(visits)+(visits.at(-1)?.end||0)/100000;
+  if(cost<score){score=cost;winner=visits}
+ }
+ permute(list,[]);
+ return winner;
+}
+
+function optimizeTrip(places,dayList){
+ const ids=new Map(places.map((p,i)=>[p,i]));
+ const fixed=new Map(places.filter(p=>p.booking).map(p=>[p,dayList.indexOf(p.booking.date)]));
+ const segments=places.map(from=>places.map(to=>from===to?null:walkingLeg(from,to)));
+ const leg=(from,to)=>segments[ids.get(from)][ids.get(to)];
+ const routes=new Map();
+ function dayRoute(group){
+  const key=group.map(p=>ids.get(p)).sort((a,b)=>a-b).join(',');
+  if(routes.has(key))return routes.get(key);
+  const visits=best(group,leg);
+  const route=visits?{group,visits,cost:dailyCost(visits)}:null;
+  if(routes.size<60000)routes.set(key,route);
+  return route;
+ }
+ const emptyDays=()=>dayList.map(()=>dayRoute([]));
+ const eligible=(place,d)=>!fixed.has(place)||fixed.get(place)===d;
+ function placements(place,days){
+  let seenEmpty=false;
+  return days.flatMap((current,d)=>{
+   if(!eligible(place,d)||current.group.length>=4)return [];
+   // Dias vazios futuros com reservas podem ter disponibilidades diferentes.
+   if(!fixed.has(place)&&!current.group.length&&!reservedDays.has(d)){
+    if(seenEmpty)return [];
+    seenEmpty=true;
+   }
+   const next=dayRoute([...current.group,place]);
+   return next?[{d,next,delta:next.cost-current.cost}]:[];
+  }).sort((a,b)=>a.delta-b.delta);
+ }
+ const reserved=places.filter(p=>fixed.has(p)).sort((a,b)=>minutes(a.booking.time)-minutes(b.booking.time));
+ const reservedDays=new Set(fixed.values());
+ const free=places.filter(p=>!fixed.has(p));
+ const window=p=>Math.min(19,p.close??24)*60-Math.max(9,p.open??0)*60-(p.duration??60);
+ const isolation=new Map(free.map(p=>[p,Math.min(...places.filter(q=>q!==p).map(q=>
+  Math.min(leg(p,q).travel,leg(q,p).travel)))]));
+ const byWindow=[...free].sort((a,b)=>window(a)-window(b)||(b.duration??60)-(a.duration??60));
+ const byDistance=[...free].sort((a,b)=>isolation.get(b)-isolation.get(a));
+ const byDuration=[...free].sort((a,b)=>(b.duration??60)-(a.duration??60)||window(a)-window(b));
+ const cost=days=>days.reduce((sum,d)=>sum+d.cost,0);
+
+ function improve(days,missing){
+  for(let pass=0;pass<=8;pass++){
+   missing=missing.filter(place=>{
+    const choice=placements(place,days)[0];
+    if(!choice)return true;
+    days[choice.d]=choice.next;
+    return false;
+   });
+   if(pass===8)break;
+   let change=null,delta=-1e-6;
+   function consider(i,j,left,right){
+    const from=dayRoute(left),to=dayRoute(right);
+    if(!from||!to)return;
+    const gain=from.cost+to.cost-days[i].cost-days[j].cost;
+    if(gain<delta){delta=gain;change={i,j,from,to}}
+   }
+   for(let i=0;i<days.length;i++){
+    const source=days[i].group;
+    for(const place of source){
+     if(fixed.has(place))continue;
+     const rest=source.filter(p=>p!==place);
+     for(let j=0;j<days.length;j++){
+      if(j===i)continue;
+      const target=days[j].group;
+      if(target.length<4)consider(i,j,rest,[...target,place]);
+      if(j>i){
+       for(const other of target){
+        if(!fixed.has(other))consider(i,j,[...rest,other],[...target.filter(p=>p!==other),place]);
+       }
+      }
+     }
+    }
+   }
+   if(!change)break;
+   days[change.i]=change.from;
+   days[change.j]=change.to;
+  }
+  return {days,missing};
+ }
+
+ function greedy(order){
+  const days=emptyDays(),missing=[];
+  for(const place of [...reserved,...order]){
+   const choice=placements(place,days)[0];
+   if(choice)days[choice.d]=choice.next;
+   else missing.push(place);
+  }
+  return improve(days,missing);
+ }
+
+ function compare(a,b){
+  const missed=(result,test)=>result.missing.filter(test).length;
+  return missed(a,p=>p.booking)-missed(b,p=>p.booking)||
+   a.missing.length-b.missing.length||
+   missed(a,p=>p.must)-missed(b,p=>p.must)||cost(a.days)-cost(b.days);
+ }
+ let result=[byWindow,byDistance,byDuration].map(greedy).sort(compare)[0];
+ if(result.missing.length){
+  // Tenta outro encaixe antes de declarar conflitos; a pesquisa tem um orçamento local.
+  const order=[...reserved,...byWindow],days=emptyDays();
+  let remaining=12000;
+  function fit(i){
+   if(i===order.length)return true;
+   if(--remaining<=0)return false;
+   for(const {d,next} of placements(order[i],days)){
+    const previous=days[d];
+    days[d]=next;
+    if(fit(i+1))return true;
+    days[d]=previous;
+    if(remaining<=0)break;
+   }
+   return false;
+  }
+  if(fit(0))result=improve(days,[]);
+ }
+ return {plan:result.days.map(d=>d.visits),unscheduled:result.missing.map(p=>p.name)};
+}
+
+async function generate(){
+ const dayList=dates();
+ for(const p of trip.places){
+  if(p.booking&&(!dayList.includes(p.booking.date)||!p.booking.time))return error('Confirma a data e hora de todas as reservas.');
+ }
+ const current=trip,box=$('error'),button=$('places-create');
+ if(box)box.innerHTML='<div class="warn">A calcular distâncias reais no Google Maps…</div>';
+ if(button)button.disabled=true;
+ try{
+  const points=[...current.places];
+  const key=JSON.stringify(points.map(p=>JSON.stringify([p.name,p.lat,p.lon])).sort());
+  const matrix=key===walkingMatrixKey?geoWalk:await loadMatrix(points,'WALK').catch(()=>({}));
+  if(current!==trip||(box&&!box.isConnected))return;
+  geoWalk=matrix;
+  walkingMatrixKey=Object.keys(matrix).length?key:undefined;
+  geoTransit={};
+  aiTransport={byLeg:{}};
+  Object.assign(current,optimizeTrip(current.places,dayList));
+  persist();
+  day=0;
+  planView();
+ }finally{
+  if(button?.isConnected)button.disabled=!current.places.length;
+ }
+}
 // Mapa esquemático: posições relativas e linhas entre os locais, sem cartografia real.
 function mapSvg(list){if(!list.length)return '<p style="padding:20px">Sem visitas neste dia.</p>';let ps=list.map(v=>trip.places.find(p=>p.name===v.name)),xs=ps.map(p=>p.lon),ys=ps.map(p=>p.lat),minX=Math.min(...xs),minY=Math.min(...ys),dx=Math.max(...xs)-minX,dy=Math.max(...ys)-minY;let pts=ps.map(p=>[dx?45+(p.lon-minX)/dx*310:200,dy?255-(p.lat-minY)/dy*210:150]);return `<svg viewBox="0 0 400 300" role="img" aria-label="Mapa esquemático das visitas"><rect width="400" height="300" fill="#e5efe5"/>${Array.from({length:8},(_,i)=>`<path d="M${i*60} 0 L${i*60-80} 300 M0 ${i*48} L400 ${i*48+30}" stroke="white" stroke-width="10"/>`).join('')}<path d="M0 280 Q180 220 400 285" stroke="#a4dcec" stroke-width="45" fill="none"/><polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#007bb9" stroke-width="5" stroke-dasharray="7 5"/>${pts.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="16" fill="#007bb9" stroke="white" stroke-width="3"/><text x="${x}" y="${y+5}" text-anchor="middle" fill="white" font-size="14">${i+1}</text>`).join('')}</svg>`}
 function googleMapsLink(list){
@@ -443,7 +628,7 @@ function itineraryDay(index){
 function planView(){
  const list=trip.plan[day],km=list.reduce((sum,v)=>sum+v.km,0),
   walkTime=list.reduce((sum,v)=>sum+v.travel,0),total=trip.plan.reduce((sum,visits)=>sum+visits.length,0);
- const googleDistance=geoStatus==='google'&&list.length>1&&list.slice(1).every((v,i)=>geoWalk[list[i].name+'|'+v.name]);
+ const googleDistance=list.length>1&&list.slice(1).every(v=>v.measured);
  const walkingDistance=km=>km.toLocaleString('pt-PT',{minimumFractionDigits:1,maximumFractionDigits:1})+' km';
  tripFlow(2,`O teu roteiro em ${esc(trip.city)}`,`
   <div class="itinerary-meta">
