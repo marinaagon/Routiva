@@ -30,36 +30,23 @@ Mesmo quando os turistas já sabem quais os locais que querem visitar, organizar
 
 ## Como correr localmente
 
-Instala o Node.js 24 LTS, com npm, e clona o repositório.
+**Pré-requisitos** — Git e Node.js 24 LTS com npm.
 
 ```sh
 git clone https://github.com/marinaagon/Routiva.git
 cd Routiva
+npx netlify-cli dev --offline
 ```
 
-Para testar as integrações, cria um ficheiro `.env` na raiz do projeto e preenche as variáveis que pretendes utilizar. O ficheiro está excluído do Git. Guarda os valores reais apenas no ambiente local ou nas variáveis de ambiente da Netlify.
+Abre [http://localhost:8888](http://localhost:8888).
 
-```dotenv
-GEMINI_API_KEY=
-GOOGLE_MAPS_API_KEY=
-GOOGLE_MAPS_EMBED_API_KEY=
-```
+Para testar as integrações, configura as variáveis num ficheiro `.env` na raiz do projeto.
 
 | Variável | Utilização |
 | --- | --- |
 | `GEMINI_API_KEY` | Sugestões de transporte, ordem e horários com IA. |
-| `GOOGLE_MAPS_API_KEY` | Pesquisa de locais, distâncias e tempos de deslocação. |
-| `GOOGLE_MAPS_EMBED_API_KEY` | Chave exclusiva da Maps Embed API. É usada pelo navegador no mapa incorporado e deve estar restringida aos domínios autorizados. Para testar em local, autoriza também `http://localhost:8888/*`. |
-
-A partir da raiz do projeto, arranca o servidor de desenvolvimento.
-
-```sh
-npx netlify-cli dev --offline
-```
-
-Abre [http://localhost:8888](http://localhost:8888). O comando serve os ficheiros estáticos e as Netlify Functions localmente. O modo `--offline` dispensa a ligação a um projeto Netlify para obter a configuração remota. As chamadas às APIs externas continuam a precisar de ligação à internet e das respetivas chaves. [Documentação do Netlify Dev](https://docs.netlify.com/api-and-cli-guides/cli-guides/local-development/)
-
-Sem chaves, podes experimentar o catálogo de demonstração e gerar um roteiro com deslocações estimadas e um mapa esquemático. As sugestões de IA ficam indisponíveis.
+| `GOOGLE_MAPS_API_KEY` | Pesquisa de locais e cálculo de distâncias e tempos de deslocação. |
+| `GOOGLE_MAPS_EMBED_API_KEY` | Mapa interativo. Para testes locais, autoriza `http://localhost:8888/*` nas restrições da chave. |
 
 ## Testes e próximos passos
 
