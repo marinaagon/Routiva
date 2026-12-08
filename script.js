@@ -863,7 +863,7 @@ function hasUnsavedTrip(){return confirmedTripSnapshot!==JSON.stringify(trip)}
 function renderItinerarySave(){
  const saved=!hasUnsavedTrip();
  const button=$('itinerary-save-btn');
- const label=saved?'Roteiro guardado':confirmedTripSnapshot?'Guardar alterações':'Guardar nos meus roteiros';
+ const label=saved?'Roteiro guardado':confirmedTripSnapshot?'Guardar alterações':'Guardar roteiro';
  button.innerHTML=`${placeIcon(saved?'check':'bookmark')} ${label}`;
  button.disabled=saved;
 }

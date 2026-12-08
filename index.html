@@ -349,7 +349,9 @@ a.itinerary-map-link:hover{background:#eef8fc}
  .agenda-move{grid-column:1/-1}
 }
 /* Confirmação de gravação do itinerário */
-.itinerary-save{position:relative}
+.places-actions>div:has(>.itinerary-save){align-items:stretch}
+.places-actions>div:has(>.itinerary-save) button{white-space:nowrap}
+.itinerary-save{position:relative;display:flex}
 #itinerary-save-status{
  position:absolute;bottom:calc(100% + 18px);right:0;width:max-content;max-width:calc(100vw - 32px)
 }
