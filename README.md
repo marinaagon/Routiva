@@ -45,8 +45,6 @@ Para testar as integrações, configura as variáveis num ficheiro `.env` na rai
 | `GOOGLE_MAPS_API_KEY` | Pesquisa de locais e cálculo de distâncias e tempos de deslocação. |
 | `GOOGLE_MAPS_EMBED_API_KEY` | Mapa interativo. Para testes locais, autoriza `http://localhost:8888/*` nas restrições da chave. |
 
-Não partilhes as chaves das APIs nem publiques o ficheiro `.env` no GitHub.
-
 ```sh
 npx netlify-cli dev --offline
 ```
