@@ -55,6 +55,16 @@ Abre [http://localhost:8888](http://localhost:8888).
 
 O MVP foi avaliado através de três análises com IA e de testes com três utilizadores reais. As melhorias foram priorizadas considerando o impacto na experiência do utilizador, o esforço de implementação e o âmbito do MVP.
 
+**Resultados das análises:**
+
+- Avaliação heurística — 3,7/5 (74%)
+- Análise de pontos de fricção — 3,6/5 (72%)
+- Análise de fluxos de conversão — 3,7/5 (74%)
+
+**Avaliação média: 3,67/5 (73,3%)**, indicando uma boa base de usabilidade, com oportunidades de melhoria.
+
+As classificações são indicativas e correspondem à avaliação anterior à implementação das melhorias.
+
 ### Melhorias implementadas — MVP
 
 - Clarificação do limite de quatro locais por dia de viagem.
@@ -63,9 +73,9 @@ O MVP foi avaliado através de três análises com IA e de testes com três util
 - Revisão das mensagens informativas, de erro e de validação.
 - Implementação da mensagem sobre os horários estimados.
 - Uniformização da terminologia ao longo da aplicação.
-- Melhoria da identificação da etapa ativa no fluxo de criação do roteiro.
-- Melhoria dos estados de *loading* durante a geração do roteiro.
-- Uniformização do componente de seleção para mover um local para outro dia.
+- Melhoria da identificação da etapa ativa no fluxo.
+- Melhoria dos estados de carregamento durante a geração do roteiro.
+- Uniformização do componente de seleção para mover locais entre dias.
 - Correção da sobreposição do logótipo da Netlify com os botões de navegação.
 - Fixação dos botões de navegação no fundo do ecrã em mobile.
 - Mensagem de confirmação ao sair de um roteiro sem o guardar.
@@ -77,12 +87,12 @@ O MVP foi avaliado através de três análises com IA e de testes com três util
 - Apresentação da morada nos locais selecionados.
 - Numeração dos marcadores no mapa de acordo com a sequência do roteiro.
 - Possibilidade de definir um ponto de partida.
-- Recomendação automática do meio de transporte mais conveniente para cada deslocação.
+- Recomendação automática do meio de transporte mais conveniente.
 - Otimização dos percursos e dos tempos de deslocação.
 - Seleção da cidade e das datas diretamente na homepage.
 - Aumento do limite de locais por dia de viagem.
 
-**Funcionalidade a avaliar** — Sugestão de locais com base nos interesses do utilizador, por representar uma expansão da proposta de valor original do produto.
+**Funcionalidade a avaliar:** sugestão de locais com base nos interesses do utilizador, por representar uma expansão da proposta de valor original do produto.
 
 ## Autor
 
