@@ -7,7 +7,7 @@ A Routiva é uma aplicação web que transforma uma lista de locais a visitar nu
 ## Pitch e motion
 
 - Pitch (30 s): [Inserir link]
-- Motion da app: [Inserir link]
+- Motion da app: https://routivaapp.netlify.app/video.html
 
 ## O problema
 
