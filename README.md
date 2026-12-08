@@ -35,10 +35,7 @@ Mesmo quando os turistas já sabem quais os locais que querem visitar, organizar
 ```sh
 git clone https://github.com/marinaagon/Routiva.git
 cd Routiva
-npx netlify-cli dev --offline
 ```
-
-Abre [http://localhost:8888](http://localhost:8888).
 
 Para testar as integrações, configura as variáveis num ficheiro `.env` na raiz do projeto.
 
@@ -47,6 +44,14 @@ Para testar as integrações, configura as variáveis num ficheiro `.env` na rai
 | `GEMINI_API_KEY` | Sugestões de transporte, ordem e horários com IA. |
 | `GOOGLE_MAPS_API_KEY` | Pesquisa de locais e cálculo de distâncias e tempos de deslocação. |
 | `GOOGLE_MAPS_EMBED_API_KEY` | Mapa interativo. Para testes locais, autoriza `http://localhost:8888/*` nas restrições da chave. |
+
+Não partilhes as chaves das APIs nem publiques o ficheiro `.env` no GitHub.
+
+```sh
+npx netlify-cli dev --offline
+```
+
+Abre [http://localhost:8888](http://localhost:8888).
 
 ## Testes e próximos passos
 
