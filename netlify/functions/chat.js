@@ -14,13 +14,6 @@ exports.handler = async function (event) {
     return respond(405, { error: 'Método não permitido. Usa POST.' });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
-    return respond(500, {
-      error: 'A variável de ambiente GEMINI_API_KEY não está configurada na Netlify.'
-    });
-  }
-
   let payload;
   try {
     payload = JSON.parse(event.body || '{}');
@@ -28,11 +21,16 @@ exports.handler = async function (event) {
     return respond(400, { error: 'Pedido inválido: o corpo tem de ser JSON.' });
   }
 
-  const task = payload.task === 'transport' ? 'transport' : 'route';
+  const task = payload?.task === 'transport' ? 'transport' : 'route';
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    const error = 'A variável de ambiente GEMINI_API_KEY não está configurada na Netlify.';
+    return task === 'transport' ? transportFailure(500, error) : respond(500, { error });
+  }
 
-  const prompt = task === 'transport' ? buildTransportPrompt(payload) : buildRoutePrompt(payload);
+  const prompt = task === 'transport' ? buildTransportPrompt(payload) : buildRoutePrompt(payload || {});
   if (prompt.error) {
-    return respond(400, { error: prompt.error });
+    return task === 'transport' ? transportFailure(400, prompt.error) : respond(400, { error: prompt.error });
   }
 
   const request = {
@@ -61,40 +59,61 @@ exports.handler = async function (event) {
     };
   }
 
-  let res, data;
-  try {
-    res = await fetch(GEMINI_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey
-      },
-      body: JSON.stringify(request)
-    });
-    data = await res.json().catch(() => ({}));
-  } catch {
-    return respond(502, { error: 'Não foi possível contactar a IA.' });
-  }
+  const transport = task === 'transport';
+  const options = {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey
+    },
+    body: JSON.stringify(request)
+  };
+  const maxAttempts = transport ? 3 : 1;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    let res, data;
+    let status = 502;
+    let detail = 'Não foi possível contactar a IA.';
+    try {
+      const signal = transport ? AbortSignal.timeout(7000) : undefined;
+      res = await fetch(GEMINI_URL, transport ? { ...options, signal } : options);
+      data = await res.json().catch(() => {
+        signal?.throwIfAborted();
+        return {};
+      });
+    } catch (err) {
+      res = undefined;
+      if (transport) detail = String(err.message).replaceAll(apiKey, '[chave ocultada]');
+    }
 
-  if (!res.ok) {
-    const detail = data?.error?.message || 'Erro ' + res.status + ' da API do Google Gemini.';
-    return respond(res.status, { error: detail.replaceAll(apiKey, '[chave ocultada]') });
-  }
+    if (res?.ok) {
+      const parts = data?.candidates?.[0]?.content?.parts ?? [];
+      const text = parts.filter(part => !part.thought && typeof part.text === 'string').map(part => part.text).join('').trim();
+      if (text) {
+        if (!transport) return respond(200, { suggestion: text });
+        const legs = parseLegs(text, payload.legs.length);
+        if (legs) return respond(200, { suggestion: text, legs });
+        return transportFailure(502, 'Resposta sem a lista de troços esperada.');
+      }
+      detail = 'A IA não devolveu conteúdo.';
+      if (transport) return transportFailure(502, detail);
+    } else if (res) {
+      status = res.status;
+      detail = (data?.error?.message || 'Erro ' + status + ' da API do Google Gemini.').replaceAll(apiKey, '[chave ocultada]');
+    }
 
-  const parts = data?.candidates?.[0]?.content?.parts ?? [];
-  const text = parts.filter(part => !part.thought && typeof part.text === 'string').map(part => part.text).join('').trim();
-  if (!text) {
-    return respond(502, { error: 'A IA não devolveu conteúdo.' });
+    if (!transport) return respond(status, { error: detail });
+    if (attempt === maxAttempts || ![408, 429, 500, 502, 503, 504].includes(status)) {
+      return transportFailure(status, detail);
+    }
+    console.warn('[Gemini transport] Tentativa %d falhou (%d): %s', attempt, status, detail);
+    await new Promise(resolve => setTimeout(resolve, 500 * attempt));
   }
-
-  // Na tarefa de transportes, devolvemos também a lista estruturada por troço.
-  if (task === 'transport') {
-    const legs = parseLegs(text, payload.legs.length);
-    return respond(200, legs ? { suggestion: text, legs } : { suggestion: text });
-  }
-
-  return respond(200, { suggestion: text });
 };
+
+function transportFailure(status, detail) {
+  console.error('[Gemini transport] Falha (%d): %s', status, detail);
+  return respond(status, { error: 'TRANSPORT_UNAVAILABLE' });
+}
 
 // Ordem e horários de um dia, a partir dos locais escolhidos pelo utilizador.
 function buildRoutePrompt({ city, date, places }) {

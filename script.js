@@ -921,9 +921,10 @@ function transportResults(list){
 // Pede à IA o meio de transporte mais adequado para cada troço do dia.
 async function suggestTransport(){
  const list=trip.plan[day],box=$('transport-status'),btn=$('transport-btn');
- if(list.length<2||!box||!btn)return;
+ if(list.length<2||!box||!btn||btn.disabled)return;
  const city=trip.city,date=dates()[day],pts=list.map(v=>trip.places.find(p=>p.name===v.name));
  btn.disabled=true;
+ btn.textContent='Sugerir transportes com IA';
  box.innerHTML='<p class="muted">A consultar o Google Maps e a IA…</p>';
  try{
   const transit=await loadMatrix(pts,'TRANSIT').catch(()=>({}));
@@ -935,13 +936,16 @@ async function suggestTransport(){
   const res=await fetch('/.netlify/functions/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'transport',city,date,legs})});
   const data=await res.json().catch(()=>({}));
   if(!box.isConnected)return;
-  if(!res.ok)throw new Error(data.error||('Erro '+res.status+' ao contactar a IA.'));
+  if(!res.ok)throw new Error('HTTP '+res.status);
   if(!Array.isArray(data.legs)||!data.legs.length)throw new Error('A IA não devolveu sugestões de transporte.');
   Object.assign(geoTransit,transit);
   data.legs.forEach((l,i)=>{const leg=legs[i];if(leg)aiTransport.byLeg[leg.from+'|'+leg.to]={mode:l.mode,note:l.note}});
   box.innerHTML=transportResults(list);
  }catch(err){
-  box.innerHTML='<div class="warn" role="alert">Não foi possível obter sugestões de transporte: '+esc(err.message)+'</div>';
+  console.warn('[Sugestões de transporte]',err);
+  if(!box.isConnected)return;
+  box.innerHTML='<div class="warn" role="alert">As sugestões de transporte estão temporariamente indisponíveis. Tenta novamente dentro de instantes.</div>'+transportResults(list);
+  btn.textContent='Tentar novamente';
  }finally{
   btn.disabled=false;
  }
