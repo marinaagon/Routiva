@@ -6,7 +6,7 @@ const app=document.querySelector('#app'),nav=document.querySelector('#nav');let 
  if(view?.classList.contains('login-layout')){
   nav.innerHTML='<span class="tag">Modo demonstração</span>';
  }else if(!view?.classList.contains('home-page')){
-  nav.innerHTML=`<div class="row"><button class="secondary small" onclick="home(); $('roteiros-guardados').scrollIntoView()">Os meus roteiros</button>${session?'<button class="secondary small" onclick="logout()">Sair</button>':''}</div>`;
+  nav.innerHTML=`<div class="row"><button class="secondary small" onclick="home('roteiros-guardados')">Os meus roteiros</button>${session?'<button class="secondary small" onclick="logout()">Sair</button>':''}</div>`;
  }
  window.scrollTo(0,0);
 }
@@ -33,10 +33,10 @@ function logout(){
  try{localStorage.removeItem('routivaSession')}catch(e){}
  home();
 }
-function home() {
+function home(section='inicio') {
  const features = [
   ['pin', 'Escolhe os locais', 'Reúne os teus pontos de interesse num só lugar.'],
-  ['calendar', 'Cria o teu itinerário', 'Organiza os locais por dia, com base na proximidade.'],
+  ['calendar', 'Cria o teu roteiro', 'Organiza os locais por dia, com base na proximidade.'],
   ['sliders', 'Personaliza a viagem', 'Ajusta ao teu ritmo, preferências e reservas.'],
   ['route', 'Aproveita melhor cada dia', 'Otimiza as deslocações e explora com mais tempo.']
  ];
@@ -49,8 +49,8 @@ function home() {
   <section class="home-hero" aria-labelledby="home-title">
    <div>
     <h1 id="home-title">Menos tempo a planear.<br>Mais tempo a explorar.</h1>
-    <p>Transforma os locais que queres visitar<br class="home-desktop-break"> num itinerário otimizado, organizado e adaptado à tua viagem.</p>
-    <button class="home-cta" onclick="newTrip()">Criar um plano ${homeIcon('arrow')}</button>
+    <p>Transforma os locais que queres visitar<br class="home-desktop-break"> num roteiro otimizado, organizado e adaptado à tua viagem.</p>
+    <button class="home-cta" onclick="newTrip()">Criar um roteiro ${homeIcon('arrow')}</button>
    </div>
    <div class="home-art">${art}</div>
   </section>
@@ -64,7 +64,7 @@ function home() {
    <div class="home-section-heading">
     <div>
      <h2 id="inspiration-title">Alguns roteiros para te inspirares</h2>
-     <p>Descobre sugestões de viagens e vê como a Routiva organiza o teu itinerário.</p>
+     <p>Descobre sugestões de viagens e vê como a Routiva organiza o teu roteiro.</p>
     </div>
     <a class="home-outline" href="#exemplos">Ver todos os roteiros ${homeIcon('arrow')}</a>
    </div>
@@ -89,12 +89,12 @@ function home() {
     <div class="grow"><span class="tag">${t.days} dias</span><h3>${esc(t.city)}</h3>
     <p>${dateLabel(t.start)} – ${dateLabel(t.end)} · ${t.places.length} locais</p></div>
     <button onclick="openTrip(${i})">Ver roteiro</button>
-    <button class="secondary" onclick="deleteTrip(${i}); $('roteiros-guardados').scrollIntoView()">Eliminar</button>
+    <button class="secondary" onclick="deleteTrip(${i})">Eliminar</button>
    </div>`).join('') : '<div class="panel muted">Ainda não tens roteiros. Cria a tua primeira viagem.</div>'}
   </section>
  </div>`);
  nav.innerHTML = `<nav class="home-nav" aria-label="Navegação principal">
-  <a class="home-nav-start" href="#inicio">Início</a>
+  <a href="#inicio">Início</a>
   <a href="#roteiros-guardados">Os meus roteiros</a>
   <a href="#explorar">Explorar</a>
  </nav>
@@ -104,7 +104,23 @@ function home() {
    <button class="secondary small home-signout" onclick="logout()">Sair</button>
   </details>` : `<button class="home-outline home-profile" aria-label="Iniciar sessão" onclick="login()">${homeIcon('user')}</button>`}
  </div>`;
+ const target=$(section);
+ const hash=target&&section!=='inicio'?'#'+section:'';
+ if(location.hash!==hash)history.replaceState(null,'',location.pathname+location.search+hash);
+ syncHomeNav();
+ if(hash)target.scrollIntoView();
 }
+
+function syncHomeNav(){
+ const hash=location.hash==='#exemplos'?'#explorar':location.hash||'#inicio';
+ const links=[...nav.querySelectorAll('.home-nav a')];
+ const active=links.find(link=>link.hash===hash)||links[0];
+ for(const link of links){
+  if(link===active)link.setAttribute('aria-current','location');
+  else link.removeAttribute('aria-current');
+ }
+}
+window.addEventListener('hashchange',syncHomeNav);
 
 function homeIcon(name) {
  const shapes = {
@@ -118,8 +134,8 @@ function homeIcon(name) {
  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[name]}</svg>`;
 }
 
-function deleteTrip(i){if(confirm('Eliminar este roteiro?')){trips.splice(i,1);save();home()}}function openTrip(i){trip=trips[i];confirmedTripSnapshot=JSON.stringify(trip);day=0;planView()}function newTrip(){confirmedTripSnapshot=null;trip={id:Date.now(),city:'',start:'',end:'',places:[],days:0};setup()}function steps(n){
- return `<div class="steps" aria-label="Passos do roteiro">${['Viagem','Locais','Itinerário'].map((s,i)=>`<span ${i===n?'class="active" aria-current="step"':''}>${i+1}. ${s}</span>`).join('')}</div>`;
+function deleteTrip(i){if(confirm('Eliminar este roteiro?')){trips.splice(i,1);save();home('roteiros-guardados')}}function openTrip(i){trip=trips[i];confirmedTripSnapshot=JSON.stringify(trip);day=0;planView()}function newTrip(){confirmedTripSnapshot=null;trip={id:Date.now(),city:'',start:'',end:'',places:[],days:0};setup()}function steps(n){
+ return `<div class="steps" aria-label="Passos do roteiro">${['Viagem','Locais','Roteiro'].map((s,i)=>`<span ${i===n?'class="active" aria-current="step"':''}>${i+1}. ${s}</span>`).join('')}</div>`;
 }
 function tripFlow(step,title,summary,panels,back,next=''){
  screen(`<div class="trip-flow workspace">
@@ -157,7 +173,7 @@ function placesView(){
  tripFlow(1,'O que queres visitar?',`
    <div class="places-summary">
     <strong>${esc(trip.city)} · ${trip.days} ${trip.days===1?'dia':'dias'} · <span id="places-total"></span></strong>
-    <span class="places-advice">${placeIcon('info')} Recomendamos 4 locais por dia para explorares a cidade ao teu ritmo.</span>
+    <span class="places-advice">${placeIcon('info')} Podes adicionar até 4 locais por dia de viagem.</span>
    </div>`,`
    <section class="pane places-pane" aria-labelledby="places-search-title">
     <h2 id="places-search-title">Adicionar locais</h2>
@@ -168,23 +184,33 @@ function placesView(){
      <button id="places-clear" class="places-icon-button" type="button" aria-label="Limpar pesquisa" onclick="clearPlaceSearch()" hidden>${placeIcon('close')}</button>
     </div>
     <div id="error" role="alert"></div>
+    <div id="places-limit" class="places-message" role="status"></div>
     <div id="results" class="places-scroll" aria-live="polite"></div>
    </section>
-   <section class="pane right places-pane" aria-labelledby="places-list-title">
+   <section id="places-selection" class="pane right places-pane" aria-label="A tua lista" aria-busy="false">
     <div class="places-list-heading">
      <h2 id="places-list-title">A tua lista</h2>
      <span id="places-count" aria-live="polite"></span>
     </div>
     <progress id="places-progress" aria-label="Locais adicionados face ao limite de locais"></progress>
     <div id="places-list" class="places-scroll" role="region" aria-label="Locais adicionados" tabindex="0"></div>
-   </section>`,
-  'setup',`<button id="places-create" onclick="generate()">Criar itinerário ${homeIcon('arrow')}</button>`);
+    <div class="places-loading" id="places-loading" hidden>
+     <div>${art}
+      <h2>Estamos a criar o teu roteiro!</h2>
+      <p>Estamos a organizar os locais e a otimizar as deslocações para aproveitares melhor a tua viagem.</p>
+      <p class="places-loading-note"><span class="places-spinner" aria-hidden="true"></span> Pode demorar alguns instantes.</p>
+     </div>
+    </div>
+   </section>
+   <div id="places-generation-status" class="visually-hidden" role="status"></div>`,
+  'setup',`<button id="places-create" onclick="generate()">Criar roteiro ${homeIcon('arrow')}</button>`);
  renderDraftPlaces();
  results();
 }
 
 function placeIcon(name){
  const shapes={
+  chevron:'<path d="m6 9 6 6 6-6"/>',
   bookmark:'<path d="M6 4h12v17l-6-4-6 4V4Z"/>',
   check:'<path d="m5 12 4 4L19 6"/>',
   external:'<path d="M13 5h6v6m0-6-9 9m-2-9H5v14h14v-3"/>',
@@ -246,6 +272,7 @@ function draftPlaceCard(p,i){
 
 function renderDraftPlaces(){
  const count=trip.places.length,limit=trip.days*4;
+ $('places-limit').textContent=count>=limit?`Atingiste o limite de ${limit} locais. Remove um local para adicionares outro.`:'';
  $('places-total').textContent=`${count}/${limit} locais`;
  $('places-count').textContent=`${count} de ${limit}`;
  $('places-progress').max=limit;
@@ -303,19 +330,20 @@ function renderHits(){
 }
 function isDraftPlace(name){return trip.places.some(p=>p.name===name)}
 function updateHitButtons(){
+ const blocked=$('places-create').dataset.loading==='true'||trip.places.length>=trip.days*4;
  $('results').querySelectorAll('[data-place-hit]').forEach(button=>{
   const hit=searchHits[Number(button.dataset.placeHit)],added=isDraftPlace(hit.name);
   button.classList.toggle('secondary',added);
   button.textContent=added?'✓ Adicionado':'+ Adicionar';
-  button.disabled=added;
+  button.disabled=added||blocked;
   button.setAttribute('aria-label',added?`${hit.name} adicionado`:`Adicionar ${hit.name}`);
  });
 }
 function addHit(i){
  const h=searchHits[i];
- if(!h||isDraftPlace(h.name))return;
+ if(!h||$('places-create')?.dataset.loading==='true'||isDraftPlace(h.name))return;
  if(h.lat==null||h.lon==null)return error('Este local não tem coordenadas válidas.');
- if(trip.places.length>=trip.days*4)return error('Atingiste o limite de locais.');
+ if(trip.places.length>=trip.days*4)return;
  trip.places.push({name:h.name,lat:h.lat,lon:h.lon,category:h.category,duration:h.duration??60,open:h.open??0,close:h.close??24,must:false,booking:null,visited:false});
  $('error').textContent='';
  const focused=document.activeElement?.dataset.placeHit===String(i);
@@ -327,6 +355,7 @@ function addHit(i){
  }
 }
 function removeDraft(i){
+ if($('places-create')?.dataset.loading==='true')return;
  trip.places.splice(i,1);
  $('error').textContent='';
  renderDraftPlaces();
@@ -549,19 +578,42 @@ function optimizeTrip(places,dayList){
  return {plan:result.days.map(d=>d.visits),unscheduled:result.missing.map(p=>p.name)};
 }
 
+function setGenerationLoading(loading){
+ const panel=$('places-selection'),button=$('places-create');
+ panel.setAttribute('aria-busy',String(loading));
+ panel.classList.toggle('is-loading',loading);
+ for(const child of panel.children){
+  if(child.id!=='places-loading')child.inert=loading;
+ }
+ $('places-loading').hidden=!loading;
+ $('search').disabled=loading;
+ $('places-clear').disabled=loading;
+ document.querySelector('.places-actions button.secondary').disabled=loading;
+ button.dataset.loading=String(loading);
+ button.disabled=loading||!trip.places.length;
+ button.innerHTML=loading?`<span class="places-spinner" aria-hidden="true"></span> A criar roteiro...`:`Criar roteiro ${homeIcon('arrow')}`;
+ $('places-generation-status').textContent=loading?'Estamos a criar o teu roteiro! Pode demorar alguns instantes.':'';
+ updateHitButtons();
+ if(loading&&matchMedia('(max-width:850px)').matches)panel.scrollIntoView({block:'start',behavior:'instant'});
+}
+
 async function generate(){
+ const button=$('places-create');
+ if(!button||button.disabled)return;
  const dayList=dates();
  for(const p of trip.places){
   if(p.booking&&(!dayList.includes(p.booking.date)||!p.booking.time))return error('Confirma a data e hora de todas as reservas.');
  }
- const current=trip,box=$('error'),button=$('places-create');
- if(box)box.innerHTML='<div class="warn">A calcular distâncias reais no Google Maps…</div>';
- if(button)button.disabled=true;
+ const current=trip;
+ $('error').textContent='';
+ setGenerationLoading(true);
  try{
+  await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+  if(current!==trip||!button.isConnected)return;
   const points=[...current.places];
   const key=JSON.stringify(points.map(p=>JSON.stringify([p.name,p.lat,p.lon])).sort());
   const matrix=key===walkingMatrixKey?geoWalk:await loadMatrix(points,'WALK').catch(()=>({}));
-  if(current!==trip||(box&&!box.isConnected))return;
+  if(current!==trip||!button.isConnected)return;
   geoWalk=matrix;
   walkingMatrixKey=Object.keys(matrix).length?key:undefined;
   geoTransit={};
@@ -570,8 +622,13 @@ async function generate(){
   persist();
   day=0;
   planView();
+ }catch{
+  if(button.isConnected){
+   error('Não foi possível criar o roteiro. Tenta novamente.');
+   $('error').scrollIntoView({block:'nearest'});
+  }
  }finally{
-  if(button?.isConnected)button.disabled=!current.places.length;
+  if(button.isConnected)setGenerationLoading(false);
  }
 }
 // Mapa esquemático: posições relativas e linhas entre os locais, sem cartografia real.
@@ -658,14 +715,15 @@ function agendaCard(v){
     ${p.must?`<span class="places-chip agenda-must">${placeIcon('star')} Local obrigatório</span>`:''}
     ${p.booking?`<span class="places-chip agenda-booking">${placeIcon('ticket')} Reserva às ${esc(p.booking.time)}</span>`:''}
    </div>`:''}
+  </div>
    ${!p.booking&&trip.days>1?`<div class="agenda-move">
     ${homeIcon('calendar')}
     <select aria-label="Mover ${esc(p.name)} para outro dia" onchange="moveVisit(${i},Number(this.value))">
      <option value="${day}">Mover para outro dia</option>
      ${dates().map((d,j)=>j!==day?`<option value="${j}">Dia ${j+1} · ${dateLabel(d)}</option>`:'').join('')}
     </select>
+    ${placeIcon('chevron')}
    </div>`:''}
-  </div>
   <button class="places-icon-button places-remove" aria-label="Retirar ${esc(p.name)}" onclick="removeVisit(${i})">${placeIcon('trash')}</button>
  </article>`;
 }
@@ -834,4 +892,4 @@ async function suggestTransport(){
  }
 }
 // A homepage é pública, incluindo em modo de demonstração.
-home();
+home(location.hash.slice(1)||'inicio');
