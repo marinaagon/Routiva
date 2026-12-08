@@ -357,19 +357,16 @@ a.itinerary-map-link:hover{background:#eef8fc}
  padding:10px 14px;border:1px solid #c8e3f2;border-radius:12px;background:#fff;color:var(--ink);
  box-shadow:0 3px 12px #172d4020;font-weight:650
 }
-/* Espaço para o badge de alojamento e a zona segura abaixo da navegação. */
+/* Espaço para a navegação fixa e a zona segura em mobile. */
 @media(max-width:850px){
  html:has(.trip-flow){
-  /* O iframe do badge começa com 92px de altura, antes de se redimensionar. */
-  --trip-badge-space:104px;
-  --trip-bar-offset:calc(var(--trip-badge-space) + env(safe-area-inset-bottom));
-  --trip-bottom-space:calc(var(--trip-bar-offset) + 96px);
+  --trip-bottom-space:calc(96px + env(safe-area-inset-bottom));
   scroll-padding-bottom:var(--trip-bottom-space)
  }
  body:has(.trip-flow){padding-bottom:var(--trip-bottom-space)}
  .trip-flow .places-actions{
-  bottom:var(--trip-bar-offset);
-  padding:13px max(16px,env(safe-area-inset-right)) 13px max(16px,env(safe-area-inset-left))
+  bottom:0;
+  padding:13px max(16px,env(safe-area-inset-right)) calc(13px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))
  }
  .places-actions>div>*,.trip-details form,.trip-dates>div{min-width:0}
  .places-actions button{min-width:0;min-height:44px;text-align:center}
@@ -413,4 +410,20 @@ a.itinerary-map-link:hover{background:#eef8fc}
  .places-loading{bottom:auto;height:min(100%,max(200px,calc(100dvh - 240px)))}
  .agenda-move select{min-height:44px;font-size:16px}
 }
+/* Confirmação de saída do roteiro */
+.itinerary-exit-dialog{
+ position:fixed;inset:0;width:min(480px,calc(100% - 32px));height:fit-content;max-height:calc(100dvh - 32px);margin:auto;
+ background:#fff;color:var(--ink)
+}
+.itinerary-exit-dialog::backdrop{background:#172d4066}
+.itinerary-exit-dialog h2{margin:0 36px 8px 0}
+.itinerary-exit-dialog p{margin:0 0 16px}
+.itinerary-exit-close{position:absolute;top:10px;right:10px}
+#itinerary-exit-error:empty{display:none}
+#itinerary-exit-error{color:#754411}
+.itinerary-exit-actions{display:flex;flex-wrap:wrap;gap:8px}
+.itinerary-exit-actions button{min-height:44px}
+.itinerary-exit-cancel{background:transparent;color:var(--blue)}
+.itinerary-exit-cancel:hover{background:#e8f4fa}
+@media(max-width:480px){.itinerary-exit-actions{display:grid}}
 </style></head><body><header><div class="logo">routiva<span style="color:#e38a55">.</span></div><div id="nav"></div></header><main id="app"></main><footer>Routiva · Protótipo funcional · Dados e percursos de demonstração</footer><script src="script.js"></script></body></html>
