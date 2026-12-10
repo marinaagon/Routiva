@@ -25,7 +25,7 @@ function screen(html){
 }
 function renderWorkspaceAccount(){
  nav.innerHTML=`<div class="row">
-  ${session?'':`<button class="secondary small" onclick="home('roteiros-guardados')">Os meus roteiros</button>`}
+  <button class="secondary small" onclick="home('roteiros-guardados')">Os meus roteiros</button>
   ${!session&&$('itinerary-save-btn')?'<button class="secondary small" onclick="logout()">Sair</button>':''}
   ${accountControl()}
  </div>`;
@@ -228,6 +228,7 @@ window.addEventListener('hashchange',syncHomeNav);
 
 function homeIcon(name) {
  const shapes = {
+  home: '<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-6h6v6"/>',
   arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
   pin: '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
   calendar: '<rect x="3" y="5" width="18" height="17" rx="2"/><path d="M8 3v4m8-4v4M3 10h18m-13 4h.01m4 0h.01m4 0h.01m-8 4h.01m4 0h.01m4 0h.01"/>',
@@ -259,7 +260,7 @@ function tripFlow(step,title,summary,panels,back,next=''){
   <div class="intro">${steps(step)}<h1>${title}</h1>${summary}</div>
   <div class="split">${panels}</div>
   <div class="places-actions"><div>
-   <button class="secondary" onclick="${back}()"><span class="places-back-arrow">${homeIcon('arrow')}</span> Voltar</button>
+   <button id="trip-flow-back" class="secondary" onclick="${back}()"><span class="places-back-arrow">${homeIcon('arrow')}</span> Voltar</button>
    ${next}
   </div></div>
  </div>`);
@@ -939,7 +940,7 @@ function planView(){
    </dialog>`,'placesView',`
   <div class="itinerary-save">
    <div id="itinerary-save-status" role="status"></div>
-   <button id="itinerary-save-btn" onclick="saveItinerary()"></button>
+   <button id="itinerary-save-btn"></button>
   </div>`);
  renderItinerarySave();
  loadItineraryMap(list);
@@ -951,9 +952,18 @@ function hasUnsavedTrip(){return confirmedTripSnapshot!==JSON.stringify(trip)}
 function renderItinerarySave(){
  const saved=!hasUnsavedTrip();
  const button=$('itinerary-save-btn');
- const label=saved?'Roteiro guardado':confirmedTripSnapshot?'Guardar alterações':'Guardar roteiro';
- button.innerHTML=`${placeIcon(saved?'check':'bookmark')} ${label}`;
- button.disabled=saved;
+ if(saved){
+  const back=$('trip-flow-back');
+  back.innerHTML=`${homeIcon('home')} Voltar ao início`;
+  back.onclick=()=>home();
+  back.classList.add('itinerary-home');
+  button.innerHTML=`Os meus roteiros ${homeIcon('arrow')}`;
+  button.onclick=()=>home('roteiros-guardados');
+  return;
+ }
+ const label=confirmedTripSnapshot?'Guardar alterações':'Guardar roteiro';
+ button.innerHTML=`${placeIcon('bookmark')} ${label}`;
+ button.onclick=saveItinerary;
 }
 function requireSaveSession(){
  if(session)return true;
