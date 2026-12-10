@@ -13,6 +13,11 @@ body:has(.login-layout) main{max-width:none;width:100%;padding:0 24px;flex:1;dis
 .login-content p{font-size:16px;margin-bottom:32px}
 .login-content button{width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;gap:12px}
 .login-content .muted{font-size:13px;text-align:center;margin:14px 0 0}
+.login-password{display:flex;align-items:center;gap:8px}
+.login-password input{min-width:0}
+.login-password button{width:auto;min-height:44px}
+.login-content form > button{margin-top:12px}
+.login-content #login-error{font-size:13px;margin:12px 0 0}
 .login-content .login-back{margin-top:24px}
 .login-visual{background:#d8f1fb;border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;overflow:hidden;position:relative}
 .login-visual svg{width:100%;max-width:650px;height:auto;display:block}
@@ -75,7 +80,9 @@ body:has(.home-page) #nav{display:contents}
 .home-account details{position:relative}
 .home-account .home-profile{width:46px;height:46px;padding:0;cursor:pointer;background:#fff}
 .home-account .home-profile:hover{background:#edf8fd}
-.home-account .home-signout{position:absolute;top:calc(100% + 6px);right:0;z-index:1}
+.home-account .account-avatar{background:#d5effa;color:#0069ad}
+.account-dropdown{position:absolute;top:calc(100% + 6px);right:0;z-index:5;display:grid;gap:6px;min-width:max-content;padding:8px;background:#fff;border:1px solid #cce3f2;border-radius:12px}
+.account-dropdown button{min-height:44px}
 .home-hero{
  display:grid;grid-template-columns:1.12fr 1fr;gap:24px;align-items:center;
  min-height:384px;padding:22px clamp(32px,6.6vw,102px);

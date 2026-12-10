@@ -19,27 +19,109 @@ function screen(html){
  if(view?.classList.contains('login-layout')){
   nav.innerHTML='<span class="tag">Modo demonstração</span>';
  }else if(!view?.classList.contains('home-page')){
-  nav.innerHTML=`<div class="row"><button class="secondary small" onclick="home('roteiros-guardados')">Os meus roteiros</button>${session||$('itinerary-save-btn')?'<button class="secondary small" onclick="logout()">Sair</button>':''}</div>`;
+  renderWorkspaceAccount();
  }
  window.scrollTo(0,0);
 }
+function renderWorkspaceAccount(){
+ nav.innerHTML=`<div class="row">
+  ${session?'':`<button class="secondary small" onclick="home('roteiros-guardados')">Os meus roteiros</button>`}
+  ${!session&&$('itinerary-save-btn')?'<button class="secondary small" onclick="logout()">Sair</button>':''}
+  ${accountControl()}
+ </div>`;
+}
 // Ilustração vetorial original, integrada no próprio HTML.
 const art=`<svg viewBox="0 0 360 260" aria-hidden="true"><circle cx="275" cy="65" r="47" fill="#ffc2a8"/><path d="M0 205 Q80 100 180 190 T360 150 V260 H0Z" fill="#77c9e9"/><rect x="55" y="48" width="230" height="165" rx="22" fill="white" transform="rotate(-8 170 130)"/><path d="M82 160 L125 95 190 150 245 75 M95 75 L250 180" stroke="#c2e6f4" stroke-width="18" fill="none"/><path d="M100 160 Q140 205 180 140 T250 95" stroke="#007bb9" stroke-width="5" stroke-dasharray="8 7" fill="none"/><g fill="#007bb9"><path d="M100 110a23 23 0 0 1 23 23q0 17-23 42-23-25-23-42a23 23 0 0 1 23-23"/><path d="M250 45a23 23 0 0 1 23 23q0 17-23 42-23-25-23-42a23 23 0 0 1 23-23"/></g><g fill="white"><circle cx="100" cy="133" r="8"/><circle cx="250" cy="68" r="8"/></g><circle cx="180" cy="140" r="10" fill="#e38a55"/></svg>`;
-function login(){
+const demoCredentials={email:'demo@routiva.example',password:'RoutivaDemo123'};
+const pendingTripKey='routivaPendingTrip';
+let pendingTrip=null;
+try{pendingTrip=JSON.parse(sessionStorage.getItem(pendingTripKey))}catch{}
+
+function login(saveOnReturn=false){
+ if($('itinerary-save-btn')){
+  pendingTrip={trip,day,confirmedTripSnapshot,saveOnReturn};
+  try{sessionStorage.setItem(pendingTripKey,JSON.stringify(pendingTrip))}catch{}
+ }
+ history.replaceState(null,'',location.pathname+location.search+'#login');
  screen(`<section class="login-layout">
   <div class="login-form"><div class="login-content">
    <h1>Iniciar sessão</h1>
-   <button onclick="enter()">G &nbsp; Continuar com Google (demo)</button>
-   <p class="muted">Não é necessário iniciar sessão numa conta real.</p>
-   <button class="secondary login-back" onclick="home()">Voltar à homepage</button>
+   <p>Entra na tua conta e acede aos teus roteiros.</p>
+   <form onsubmit="enter(event)" oninput="clearLoginError()">
+    <label for="login-email">Email</label>
+    <input id="login-email" type="email" autocomplete="username" required>
+    <label for="login-password">Palavra-passe</label>
+    <div class="login-password">
+     <input id="login-password" type="password" autocomplete="current-password" required>
+     <button id="login-password-toggle" class="secondary small" type="button" aria-controls="login-password" onclick="toggleLoginPassword()">Mostrar</button>
+    </div>
+    <p id="login-error" class="warn" role="alert" hidden></p>
+    <button type="submit">Entrar</button>
+    <button class="secondary" type="button" onclick="fillDemoCredentials()">Preencher com dados de teste</button>
+   </form>
+   <p class="muted">Não é necessário ter uma conta real.</p>
+   <button class="secondary login-back" onclick="cancelLogin()">Voltar à homepage</button>
   </div></div>
   <div class="login-visual">${art}</div>
  </section>`);
 }
-function enter(){
- session=true;
- try{localStorage.setItem('routivaSession','yes')}catch(e){}
+function toggleLoginPassword(){
+ const input=$('login-password');
+ const show=input.type==='password';
+ input.type=show?'text':'password';
+ $('login-password-toggle').textContent=show?'Ocultar':'Mostrar';
+}
+function clearLoginError(){
+ $('login-error').hidden=true;
+ $('login-error').textContent='';
+}
+function fillDemoCredentials(){
+ $('login-email').value=demoCredentials.email;
+ $('login-password').value=demoCredentials.password;
+ clearLoginError();
+}
+function clearPendingTrip(){
+ pendingTrip=null;
+ try{sessionStorage.removeItem(pendingTripKey)}catch{}
+}
+function cancelLogin(){
+ clearPendingTrip();
  home();
+}
+function enter(event){
+ event.preventDefault();
+ if($('login-email').value.trim().toLowerCase()!==demoCredentials.email||$('login-password').value!==demoCredentials.password){
+  const error=$('login-error');
+  error.hidden=false;
+  error.textContent='Credenciais de demonstração incorretas. Usa os dados de teste e tenta novamente.';
+  return;
+ }
+ session=true;
+ try{localStorage.setItem('routivaSession','yes')}catch{}
+ if(pendingTrip)resumePendingTrip();
+ else home();
+}
+function resumePendingTrip(){
+ const draft=pendingTrip;
+ ({trip,day,confirmedTripSnapshot}=draft);
+ planView();
+ if(draft.saveOnReturn){
+  saveItinerary();
+  return;
+ }
+ clearPendingTrip();
+ history.replaceState(null,'',location.pathname+location.search);
+}
+function accountControl(){
+ return `<div class="home-account">
+  ${session?`<details>
+   <summary class="home-outline home-profile account-avatar" aria-label="Conta de demonstração, AC">AC</summary>
+   <div class="account-dropdown">
+    <button class="secondary small" onclick="home('roteiros-guardados')">Os meus roteiros</button>
+    <button class="secondary small" onclick="logout()">Terminar sessão</button>
+   </div>
+  </details>`:`<button class="home-outline home-profile" aria-label="Iniciar sessão" onclick="login()">${homeIcon('user')}</button>`}
+ </div>`;
 }
 function logout(){
  const dialog=$('itinerary-exit-dialog');
@@ -51,14 +133,15 @@ function logout(){
  finishLogout();
 }
 
-function finishLogout(){
+function finishLogout(saved=false){
+ clearPendingTrip();
  trip=null;
  confirmedTripSnapshot=null;
  session=false;
  try{localStorage.removeItem('routivaSession')}catch(e){}
- home();
+ home(saved?'roteiros-guardados':'inicio',saved);
 }
-function home(section='inicio') {
+function home(section='inicio',saved=false) {
  const features = [
   ['pin', 'Escolhe os locais', 'Reúne os teus pontos de interesse num só lugar.'],
   ['calendar', 'Cria o teu roteiro', 'Organiza os locais por dia, com base na proximidade.'],
@@ -110,6 +193,7 @@ function home(section='inicio') {
   </section>
   <section class="home-saved" id="roteiros-guardados" aria-labelledby="saved-title">
    <h2 id="saved-title">Os meus roteiros</h2>
+   ${saved?'<p role="status">Roteiro guardado com sucesso!</p>':''}
    ${trips.length ? trips.map((t, i) => `<div class="panel row">
     <div class="grow"><span class="tag">${t.days} dias</span><h3>${esc(t.city)}</h3>
     <p>${dateLabel(t.start)} – ${dateLabel(t.end)} · ${t.places.length} locais</p></div>
@@ -123,12 +207,7 @@ function home(section='inicio') {
   <a href="#roteiros-guardados">Os meus roteiros</a>
   <a href="#explorar">Explorar</a>
  </nav>
- <div class="home-account">
-  ${session ? `<details>
-   <summary class="home-outline home-profile" aria-label="Sessão de demonstração">${homeIcon('user')}</summary>
-   <button class="secondary small home-signout" onclick="logout()">Sair</button>
-  </details>` : `<button class="home-outline home-profile" aria-label="Iniciar sessão" onclick="login()">${homeIcon('user')}</button>`}
- </div>`;
+ ${accountControl()}`;
  const target=$(section);
  const hash=target&&section!=='inicio'?'#'+section:'';
  if(location.hash!==hash)history.replaceState(null,'',location.pathname+location.search+hash);
@@ -848,6 +927,15 @@ function planView(){
      <button type="button" class="secondary" onclick="finishLogout()">Sair sem guardar</button>
      <button type="button" class="itinerary-exit-cancel" onclick="$('itinerary-exit-dialog').close()" autofocus>Cancelar</button>
     </div>
+   </dialog>
+   <dialog id="itinerary-auth-dialog" class="panel itinerary-exit-dialog" aria-labelledby="itinerary-auth-title" aria-describedby="itinerary-auth-description">
+    <button class="places-icon-button itinerary-exit-close" type="button" aria-label="Fechar" onclick="$('itinerary-auth-dialog').close()">${placeIcon('close')}</button>
+    <h2 id="itinerary-auth-title">Guarda o teu roteiro</h2>
+    <p id="itinerary-auth-description">Entra na tua conta para guardares o teu roteiro e voltares a consultá-lo mais tarde.</p>
+    <div class="itinerary-exit-actions">
+     <button type="button" onclick="login(true)">Iniciar sessão</button>
+     <button type="button" class="secondary" onclick="$('itinerary-auth-dialog').close()">Continuar sem guardar</button>
+    </div>
    </dialog>`,'placesView',`
   <div class="itinerary-save">
    <div id="itinerary-save-status" role="status"></div>
@@ -867,17 +955,36 @@ function renderItinerarySave(){
  button.innerHTML=`${placeIcon(saved?'check':'bookmark')} ${label}`;
  button.disabled=saved;
 }
+function requireSaveSession(){
+ if(session)return true;
+ $('itinerary-auth-dialog').showModal();
+ return false;
+}
 function saveItinerary(){
- if(!persist())return alert('Não foi possível guardar neste navegador.');
+ if(!requireSaveSession())return false;
+ if(!persist()){
+  $('itinerary-save-status').textContent='Não foi possível guardar o roteiro. Tenta novamente.';
+  return false;
+ }
  renderItinerarySave();
  $('itinerary-save-status').textContent='Roteiro guardado com sucesso!';
+ if(pendingTrip){
+  clearPendingTrip();
+  history.replaceState(null,'',location.pathname+location.search);
+ }
+ return true;
 }
 function saveAndExitItinerary(){
+ if(!session){
+  $('itinerary-exit-dialog').close();
+  requireSaveSession();
+  return;
+ }
  if(!persist()){
   $('itinerary-exit-error').textContent='Não foi possível guardar o roteiro. Tenta novamente.';
   return;
  }
- finishLogout();
+ finishLogout(true);
 }
 // Alterações ao rascunho: recalcula apenas os dias afetados.
 function removeVisit(i){if(!confirm('Retirar este local do roteiro?'))return;let name=trip.places[i].name;trip.places.splice(i,1);trip.plan=trip.plan.map(s=>s.some(v=>v.name===name)?best(s.filter(v=>v.name!==name).map(v=>trip.places.find(p=>p.name===v.name))):s);trip.unscheduled=trip.unscheduled.filter(n=>n!==name);planView()}function moveVisit(i,target){if(target===day)return;let p=trip.places[i];if(p.booking){alert('Uma reserva fixa não pode ser movida.');return planView()}let dest=best([...trip.plan[target].map(v=>trip.places.find(x=>x.name===v.name)),p]);if(!dest){alert('Não é possível mover: horários, deslocações ou limite diário incompatíveis.');return planView()}trip.plan[day]=best(trip.plan[day].filter(v=>v.name!==p.name).map(v=>trip.places.find(x=>x.name===v.name)));trip.plan[target]=dest;day=target;planView()}
@@ -951,4 +1058,17 @@ async function suggestTransport(){
  }
 }
 // A homepage é pública, incluindo em modo de demonstração.
-home(location.hash.slice(1)||'inicio');
+if(location.hash==='#login'){
+ if(session&&pendingTrip)resumePendingTrip();
+ else if(session)home();
+ else login();
+}else home(location.hash.slice(1)||'inicio');
+
+window.addEventListener('storage',event=>{
+ if(event.key!=='routivaSession'&&event.key!==null)return;
+ session=localStorage.getItem('routivaSession')==='yes';
+ const account=nav.querySelector('.home-account');
+ if(!account)return;
+ if(app.firstElementChild?.classList.contains('home-page'))account.outerHTML=accountControl();
+ else renderWorkspaceAccount();
+});
